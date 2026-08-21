@@ -1,5 +1,5 @@
 // AHHA 대시보드 PWA 래퍼 — 셸(껍데기)만 캐시. 실제 앱 데이터(script.google.com)는 항상 네트워크.
-const CACHE = 'ahha-shell-v1';
+const CACHE = 'ahha-shell-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
