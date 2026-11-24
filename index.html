@@ -1273,12 +1273,11 @@
       var html = '<div class="card">'
         + '<div class="swh rev-head"><span>성과 리뷰 <span style="font-weight:500;color:var(--muted);font-size:11px;">· 순자본(총평가) 대비</span></span>'
         +   '<div class="seg rev-seg">'
-        +     '<button class="on" onclick="setReviewPeriod(\'all\',this)">전체</button>'
+        +     '<button class="on" onclick="setReviewPeriod(\'all\',this)" title="Swing 관리 기간 = 최근 6개월(롤링)">6개월</button>'
         +     '<button class="pc-only" onclick="setReviewPeriod(\'d5\',this)">5일</button>'
         +     '<button class="pc-only" onclick="setReviewPeriod(\'d10\',this)">10일</button>'
         +     '<button onclick="setReviewPeriod(\'m1\',this)">1개월</button>'
         +     '<button onclick="setReviewPeriod(\'m3\',this)">3개월</button>'
-        +     '<button onclick="setReviewPeriod(\'m6\',this)">6개월</button>'
         +   '</div>'
         + '</div><div id="revGrid"></div><div id="swSummaries"></div>'
         + '<div class="chart-wrap" style="height:210px;margin-top:12px;"><canvas id="revChart"></canvas></div></div>';   // 요약 2줄 + 일자별 흐름 그래프도 카드 안에
