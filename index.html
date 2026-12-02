@@ -438,6 +438,7 @@
     .stbl .holdrow td{background:var(--card2); text-align:left; font-size:11px; color:var(--muted);}
 
     .hmwrap{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+    .divstk td:not(:first-child):not(.dmon){font-size:11.5px;}   /* Div 종목별: 숫자칸(이번달·연배당·시가/원금배당·성장율) 한 단계 작게, 종목명은 유지 */
     .hm{width:100%; table-layout:fixed; border-collapse:collapse; font-size:11px;}
     .hm th,.hm td{border:1px solid var(--bg); padding:7px 2px; text-align:center; font-size:10.5px;
       overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
@@ -1000,7 +1001,7 @@
       }).join('');
       var cols=[['name','종목'],['cm',(ci+1)+'월 배당'],['total','연 배당'],['yield','시가배당'],['yieldc','원금배당'],['growth','성장율']];
       var head=cols.map(function(c){ var ind=(c[0]===k)?(dir<0?' ▼':' ▲'):''; return '<th class="sortth" onclick="sortDiv(\''+c[0]+'\')">'+c[1]+ind+'</th>'; }).join('') + '<th>받는 달</th>';
-      return '<div class="card hmwrap"><table class="stbl"><thead><tr>'+head+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
+      return '<div class="card hmwrap"><table class="stbl divstk"><thead><tr>'+head+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
     }
     // 배당일(Y열) 자유텍스트 → 이번 달(mn=1~12) 표기로 변환
     function paydayLabel(t, mn){
