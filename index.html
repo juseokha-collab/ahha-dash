@@ -776,14 +776,12 @@
     function loadDiv(){
       divLoaded = true;
       document.getElementById('divApp').innerHTML = skeleton();
-      google.script.run
-        .withSuccessHandler(function(d){ divData = d.div; divYields = d.yields||{};divChanges = d.changes||{list:[],total:0}; divActualSet = d.actualSet||{}; divTypes = d.divTypes||{}; divTrendG = d.divTrend||[]; divGen = d.generatedAt||''; buildDivUI(); })
-        .withFailureHandler(function(err){
+      fetchPre('getDivData', function(d){ divData = d.div; divYields = d.yields||{};divChanges = d.changes||{list:[],total:0}; divActualSet = d.actualSet||{}; divTypes = d.divTypes||{}; divTrendG = d.divTrend||[]; divGen = d.generatedAt||''; buildDivUI(); },
+        function(err){
           if(isAuthErr(err)){ lock(); return; }
           document.getElementById('divApp').innerHTML =
             '<div class="err">배당 데이터를 불러오지 못했습니다.<br>'+(err&&err.message?err.message:err)+'</div>';
-        })
-        .getDivData(AUTH);
+        });
     }
 
     function buildDivUI(){
@@ -1245,6 +1243,7 @@
     }
     // 현재 보고 있는 화면의 데이터만 다시 가져오기 (새로고침 버튼용)
     function refreshView(){
+      _pre = {};    // 새로고침은 항상 서버 최신값
       stampNow();   // 어느 탭에서 눌러도 시각 갱신
       if(currentView==='stock') loadStock();
       else if(currentView==='coin') loadCoin();
@@ -1257,14 +1256,12 @@
     function loadSwing(){
       swingLoaded = true;
       document.getElementById('swingApp').innerHTML = skeleton();
-      google.script.run
-        .withSuccessHandler(function(d){ buildSwingUI(d); })
-        .withFailureHandler(function(err){
+      fetchPre('getSwingData', function(d){ buildSwingUI(d); },
+        function(err){
           if(isAuthErr(err)){ lock(); return; }
           document.getElementById('swingApp').innerHTML =
             '<div class="err">단타 데이터를 불러오지 못했습니다.<br>'+(err&&err.message?err.message:err)+'</div>';
-        })
-        .getSwingData(AUTH);
+        });
     }
     function buildSwingUI(d){
       d = d || {}; var sm = d.summary||{}, trades = d.trades||[], byStock = d.byStock||[], buys = d.buys||[], byBuyStock = d.byBuyStock||[], recent = d.recent||[];
@@ -1997,6 +1994,7 @@
         .tradeStock(AUTH, side, acct, name, code, qty, price);
     }
     function afterTrade(msg){
+      _pre = {};   // 매매 전에 미리 받아둔 데이터 폐기
       stockLoaded=false; swingLoaded=false; divLoaded=false;
       if(currentView==='stock') loadStock();
       else if(currentView==='swing') loadSwing();
@@ -3413,10 +3411,35 @@
       ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
     }
 
+    // ── 탭 데이터 미리 불러오기: 대시보드가 뜬 뒤 Swing·Div를 뒤에서 받아 두고, 탭을 열면 즉시 사용(1회용) ──
+    var _pre = {};   // fn → { t, data, err, waiters:[] }
+    function prefetch(fn){
+      if(_pre[fn]) return;
+      var e = _pre[fn] = { t: Date.now(), data: null, err: null, done: false, waiters: [] };
+      google.script.run
+        .withSuccessHandler(function(d){ e.data = d; e.done = true; e.waiters.splice(0).forEach(function(w){ w[0](d); }); })
+        .withFailureHandler(function(err){ e.err = err; e.done = true; delete _pre[fn]; e.waiters.splice(0).forEach(function(w){ w[1](err); }); })
+        [fn](AUTH);
+    }
+    function fetchPre(fn, ok, fail){   // 미리 받은 게 있으면(2.5분 이내) 그걸 쓰고 비움, 없으면 서버 호출
+      var e = _pre[fn];
+      if(e && Date.now() - e.t < 150000){
+        delete _pre[fn];
+        if(!e.done){ e.waiters.push([ok, fail]); return; }
+        if(e.data){ setTimeout(function(){ ok(e.data); }, 0); return; }
+      }
+      delete _pre[fn];
+      google.script.run.withSuccessHandler(ok).withFailureHandler(fail)[fn](AUTH);
+    }
+    function schedulePrefetch(d){
+      var p = (d && d.profile) || {};
+      if(p.scope === 'summary') return;   // 요약 권한은 다른 탭 없음
+      setTimeout(function(){ if(!swingLoaded) prefetch('getSwingData'); if(!divLoaded) prefetch('getDivData'); }, 1500);
+    }
     function load(){
       document.getElementById('app').innerHTML = skeleton();
       google.script.run
-        .withSuccessHandler(render)
+        .withSuccessHandler(function(d){ render(d); schedulePrefetch(d); })
         .withFailureHandler(function(err){
           if(isAuthErr(err)){ lock(); return; }
           document.getElementById('app').innerHTML =
