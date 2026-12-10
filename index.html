@@ -217,6 +217,24 @@
     .yr .yg{width:60px; font-size:10.5px; font-weight:600;}
     @media(max-width:560px){ .yr .yd{display:none;} }   /* 모바일: 증감액 숨김 */
     .note-y{font-size:11px; color:var(--muted); margin-top:8px;}
+    /* Stock 탭: 자산군별 비중(표) · 계좌별 자산군 구성(히트맵) */
+    .gr{display:flex; align-items:center; gap:10px; padding:5px 0; font-size:12px; cursor:pointer;}
+    .gr .gn{flex:0 0 88px; font-weight:600; white-space:nowrap;}
+    .gr.gacc .gn{flex-basis:58px;}
+    .gr .gt{flex:1 1 auto; min-width:0; height:14px; background:var(--card2); border-radius:0 4px 4px 0; overflow:hidden;}
+    .gr .gf{display:block; height:100%; border-radius:0 4px 4px 0;}
+    .gr .gs{flex:1 1 auto; min-width:0; height:20px; display:flex; gap:2px;}
+    .gr .gs span{min-width:0; border-radius:4px; color:#10141f; font-size:10.5px; font-weight:700; line-height:20px; padding-left:0; text-align:center; white-space:nowrap;}
+    .gp, .ga{flex:0 0 auto; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums;}
+    .gp{width:44px; font-weight:700;} .ga{width:58px; color:var(--muted);}
+    .gdet{margin:0 0 6px; padding:4px 0 4px 12px; border-left:2px solid var(--line);}
+    .gd{display:flex; gap:10px; padding:3px 0; font-size:11.5px; color:var(--muted);}
+    .gd .gdn{flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+    .gd .gp{font-weight:600; color:var(--txt);}
+    .gleg{display:flex; flex-wrap:wrap; gap:4px 12px; margin:2px 0 8px; font-size:11px; color:var(--muted);}
+    .gleg i, .gd i{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px;}
+    .gnote{margin-top:8px; font-size:11px; color:var(--muted); line-height:1.5;} .gnote b{color:var(--txt);}
+    body.privacy .gr .ga, body.privacy .gd .ga{filter:blur(9px); -webkit-filter:blur(9px);}
     .chips{display:flex; flex-wrap:wrap; gap:6px;}
     .chip{background:var(--card2); border:1px solid var(--line); color:var(--muted);
       border-radius:20px; padding:5px 13px; font-size:12px; font-weight:700; cursor:pointer;}
@@ -2600,7 +2618,8 @@
         +   '</div>'
         + '</div>'
         + '<div class="card" style="margin-bottom:14px;"><div class="cap" id="stTreeTitle" style="font-size:12px;color:var(--txt);font-weight:700;margin-bottom:6px;">종목 비중</div>'
-        +   '<div class="alloc-wrap" style="height:200px;"><canvas id="stockTree"></canvas></div></div>'
+        +   '<div class="alloc-wrap" id="stTreeWrap" style="height:200px;"><canvas id="stockTree"></canvas></div>'
+        +   '<div id="stGroupBox" style="display:none;"></div></div>'
         + '<div id="stockMinuteBox"></div>'
         + '<div id="stockList"></div>';
       document.getElementById('stockApp').innerHTML = html;
@@ -2751,13 +2770,24 @@
       else                           el.innerHTML = renderHeatmap(list);
 
       // 종목 1개 선택 시: 그 종목의 보유수량 추이(막대) / 그 외: 종목 비중
+      //  카드=종목 비중 트리맵 / 표=자산군별 비중 / 히트맵=계좌별 자산군 구성
       var title = document.getElementById('stTreeTitle');
-      if(selStock && list.length===1){
+      var single = !!(selStock && list.length===1), grpView = !single && list.length>0 && stockLayout!=='card';
+      document.getElementById('stTreeWrap').style.display = grpView ? 'none' : '';
+      var gbox = document.getElementById('stGroupBox'); gbox.style.display = grpView ? '' : 'none';
+      if(single){
         drawStockHistory(list[0]);
         drawStockMinute(list[0]);
       } else {
-        if(title) title.innerHTML = '종목 비중 <span style="font-weight:500;color:var(--muted);font-size:11px;">· +% = 수익률(원금대비) · (▲▼) = 전일대비 증감</span>';
-        drawStockTree(list);
+        var sub = function(t){ return ' <span style="font-weight:500;color:var(--muted);font-size:11px;">· '+t+'</span>'; };
+        if(grpView){
+          var scope = (acct==='all'?'':acct+' · ')+(stockSel.length?'선택 종목 기준 · ':'');
+          if(title) title.innerHTML = stockLayout==='table' ? '자산군별 비중'+sub(scope+'누르면 종목 보기') : '계좌별 자산군 구성'+sub(scope+'누르면 상세 보기');
+          gbox.innerHTML = stockLayout==='table' ? renderGroupBars(list) : renderAcctGroups(list);
+        } else {
+          if(title) title.innerHTML = '종목 비중'+sub('+% = 수익률(원금대비) · (▲▼) = 전일대비 증감');
+          drawStockTree(list);
+        }
         var mb=document.getElementById('stockMinuteBox');
         if(stockSel.length>=2) drawMultiMinute(list);   // 2개 이상 선택 → 당일 시세 비교 그래프
         else if(mb) mb.innerHTML='';
@@ -2905,6 +2935,75 @@
         return '<tr><td class="nm" title="'+s.name+'">'+s.name+'</td>'+tds+'</tr>';
       }).join('');
       return '<div class="card hmwrap"><table class="hm">'+cols+'<thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>';
+    }
+
+    // ── 자산군(7개) ── 종목코드로 분류(이름을 바꿔도 유지), 목록에 없는 새 종목은 이름 규칙으로 추정
+    var ST_GROUPS = [   // 순서·색 고정(색은 어두운 배경 기준 색각 검증)
+      { k:'semi',  n:'반도체',           c:'#338ced', codes:['005930','005935','000660'] },
+      { k:'cc',    n:'커버드콜',         c:'#e76624', codes:['486290','474220','482730','458760'] },
+      { k:'kidx',  n:'국내 지수',        c:'#00a888', codes:['102110'] },
+      { k:'bond',  n:'채권혼합',         c:'#d28e05', codes:['435420','438100','438080','472170','251600'] },
+      { k:'kr',    n:'국내 개별·테마',   c:'#e24d8b', codes:['005380','005387','0117V0'] },
+      { k:'us',    n:'미국 주식형',      c:'#0aac23', codes:['458730','360750','368590','457480'] },
+      { k:'cash',  n:'현금성·기타',      c:'#9887ef', codes:['455030'] }
+    ];
+    var K200_SEMI = { pct:55.95, asof:'26.12.10' };   // TIGER 200 내 삼성전자 31.19% + SK하이닉스 24.76% (네이버 ETF 구성)
+    function stGroupOf(s){
+      var code=(s.code||'').replace(/^.*:/,''), nm=s.name||'';
+      for(var i=0;i<ST_GROUPS.length;i++) if(code && ST_GROUPS[i].codes.indexOf(code)!==-1) return ST_GROUPS[i].k;
+      if(/커버드콜/.test(nm)) return 'cc';
+      if(/SOFR|KOFR|CD금리|머니마켓|MMF|퇴직고배당/i.test(nm)) return 'cash';
+      if(/채권|국채|채혼합/.test(nm)) return 'bond';
+      if(/반도체|하이닉스|삼성전자/.test(nm)) return 'semi';
+      if(/미국|나스닥|S&P|테슬라/i.test(nm)) return 'us';
+      if(/(TIGER|KODEX|RISE|ACE|PLUS) ?200|코스피|코스닥/i.test(nm)) return 'kidx';
+      return 'kr';
+    }
+    function eokMan(v){ return v>=1e8 ? (v/1e8).toFixed(2)+'억' : Math.round(v/1e4).toLocaleString('ko-KR')+'만'; }
+    function toggleGrp(row){ var d=row.nextElementSibling, open=d.style.display==='none'; d.style.display=open?'':'none'; row.setAttribute('aria-expanded', open); }
+    function grpRowAttr(){ return ' role="button" tabindex="0" aria-expanded="false" onclick="toggleGrp(this)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleGrp(this);}"'; }
+    function grpLine(n, v, tot, color){
+      return '<div class="gd"><span class="gdn">'+(color?'<i style="background:'+color+'"></i>':'')+n+'</span><span class="gp">'+(v/tot*100).toFixed(1)+'%</span><span class="ga">'+eokMan(v)+'</span></div>';
+    }
+    // 표: 자산군별 비중(큰 순) — 막대 전체 길이 = 100%
+    function renderGroupBars(list){
+      var tot=0, by={};
+      list.forEach(function(s){ var v=s.value||0, k=stGroupOf(s); tot+=v; (by[k]=by[k]||{v:0,items:[]}).v+=v; by[k].items.push(s); });
+      if(!(tot>0)) return '';
+      var h = ST_GROUPS.filter(function(g){ return by[g.k]; }).sort(function(a,b){ return by[b.k].v-by[a.k].v; }).map(function(g){
+        var o=by[g.k], p=o.v/tot*100;
+        o.items.sort(function(a,b){ return b.value-a.value; });
+        return '<div class="gr"'+grpRowAttr()+'><span class="gn">'+g.n+'</span><span class="gt"><span class="gf" style="width:'+p.toFixed(2)+'%;background:'+g.c+'"></span></span>'
+          + '<span class="gp">'+p.toFixed(1)+'%</span><span class="ga">'+eokMan(o.v)+'</span></div>'
+          + '<div class="gdet" style="display:none;">'+o.items.map(function(s){ return grpLine(s.name, s.value, tot); }).join('')+'</div>';
+      }).join('');
+      var k2=0; list.forEach(function(s){ if(/102110$/.test(s.code||'')) k2+=s.value||0; });
+      if(k2>0){
+        var semi=(by.semi?by.semi.v:0);
+        h += '<div class="gnote">TIGER 200 속 삼성전자·SK하이닉스(약 '+Math.round(K200_SEMI.pct)+'%, '+K200_SEMI.asof+' 기준)까지 더하면 반도체 비중은 <b>약 '+((semi+k2*K200_SEMI.pct/100)/tot*100).toFixed(1)+'%</b></div>';
+      }
+      return h;
+    }
+    // 히트맵: 계좌별 자산군 구성 — 계좌마다 100% 막대 1개
+    function renderAcctGroups(list){
+      var acc={}, all={ n:'전체', v:0, g:{} }, used={};
+      list.forEach(function(s){ var k=stGroupOf(s);
+        (s.holdings||[]).forEach(function(h){ var v=h.value||0; if(!(v>0)) return;
+          var a=acc[h.account]=acc[h.account]||{ n:h.account, v:0, g:{} };
+          [a,all].forEach(function(o){ o.v+=v; o.g[k]=(o.g[k]||0)+v; }); used[k]=1; }); });
+      var rows=Object.keys(acc).map(function(n){ return acc[n]; }).sort(function(a,b){ return b.v-a.v; });
+      if(!rows.length) return '';
+      if(rows.length>1) rows.unshift(all);
+      var gs=ST_GROUPS.filter(function(g){ return used[g.k]; });
+      return '<div class="gleg">'+gs.map(function(g){ return '<span><i style="background:'+g.c+'"></i>'+g.n+'</span>'; }).join('')+'</div>'
+        + rows.map(function(a){
+          var parts=gs.filter(function(g){ return a.g[g.k]>0; });
+          return '<div class="gr gacc"'+grpRowAttr()+'><span class="gn">'+a.n+'</span><span class="gs">'
+            + parts.map(function(g){ var p=a.g[g.k]/a.v*100;
+                return '<span style="flex:'+p.toFixed(3)+' 1 0;background:'+g.c+'" title="'+g.n+' '+p.toFixed(1)+'%">'+(p>=15?Math.round(p)+'%':'')+'</span>'; }).join('')
+            + '</span><span class="ga">'+eokMan(a.v)+'</span></div>'
+            + '<div class="gdet" style="display:none;">'+parts.slice().sort(function(x,y){ return a.g[y.k]-a.g[x.k]; }).map(function(g){ return grpLine(g.n, a.g[g.k], a.v, g.c); }).join('')+'</div>';
+        }).join('');
     }
 
     function drawStockTree(list){
