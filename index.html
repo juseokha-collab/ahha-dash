@@ -2968,13 +2968,17 @@
         if(h){ var v=h.qty*s.price; if(v>maxV) maxV=v; } }); });
       var cols = '<colgroup><col class="nmcol">'+accts.map(function(){return '<col>';}).join('')+'</colgroup>';
       var head = '<tr><th class="nm">종목</th>'+accts.map(function(a){return '<th>'+a+'</th>';}).join('')+'</tr>';
+      rankGroupColors(list);
+      var gcByK={}; ST_GROUPS.forEach(function(g){ gcByK[g.k]=g.c; });
+      function hexA(hx, a){ var n=parseInt(hx.slice(1),16); return 'rgba('+(n>>16)+','+((n>>8)&255)+','+(n&255)+','+a.toFixed(2)+')'; }
       var body = list.map(function(s){
-        var hold=s._all||s.holdings;
+        var hold=s._all||s.holdings, gcol=gcByK[stGroupOf(s)]||'#8d929c';
         var tds = accts.map(function(a){
           var h=hold.filter(function(x){return x.account===a;})[0];
           if(!h) return '<td style="color:#3a4257">·</td>';
-          var v=h.qty*s.price; var al=0.15+Math.min(v/maxV,1)*0.6;
-          return '<td style="background:rgba(77,208,160,'+al.toFixed(2)+')">'+h.qty.toLocaleString('ko-KR')+'</td>';
+          // 칸 색 = 그 종목의 자산군 색(위 막대와 동일), 진하기 = 평가금액 크기
+          var v=h.qty*s.price; var al=0.14+Math.sqrt(Math.min(v/maxV,1))*0.5;   // 제곱근: 작은 금액 칸도 색이 보이게
+          return '<td style="background:'+hexA(gcol, al)+'">'+h.qty.toLocaleString('ko-KR')+'</td>';
         }).join('');
         return '<tr><td class="nm" title="'+s.name+'">'+s.name+'</td>'+tds+'</tr>';
       }).join('');
