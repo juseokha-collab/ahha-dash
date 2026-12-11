@@ -1,5 +1,5 @@
 // AHHA 대시보드 PWA — 화면 파일은 네트워크 우선(배포 즉시 반영), 오프라인일 때만 캐시. 데이터 API(script.google.com)는 가로채지 않음.
-const CACHE = 'ahha-app-20261211153906';
+const CACHE = 'ahha-app-20261211154851';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'])));
