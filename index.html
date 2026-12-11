@@ -79,6 +79,18 @@
     .hero .total{font-size:28px; font-weight:800; letter-spacing:-.5px; margin-top:4px;}
     .hero .total .won{font-size:16px; color:var(--muted); font-weight:600; margin-left:4px;}
     .hero .chg{font-size:15px; font-weight:700; margin-top:8px;}
+    .cbar{display:flex; height:14px; border-radius:7px; overflow:hidden; gap:2px; background:var(--card2);}
+    .cbar span{display:block; min-width:3px;}
+    .cbar-lg{margin-top:10px; display:flex; flex-direction:column; gap:6px; font-size:12px; font-variant-numeric:tabular-nums;}
+    .cbar-lg div{display:flex; align-items:center; gap:10px;}
+    .cbar-lg i{width:10px; height:10px; border-radius:3px; flex:0 0 10px;}
+    .cbar-lg b{font-weight:700; flex:1 1 auto;}
+    .cbar-lg .w{width:52px; text-align:right; color:var(--muted);}
+    .cbar-lg .v{width:96px; text-align:right;}
+    .cbar-lg span:last-child{width:150px; text-align:right;}
+    @media(max-width:560px){ .cbar-lg .v{display:none;} .cbar-lg span:last-child{width:auto;} }
+    body.privacy .cbar-lg .v{filter:blur(6px);}
+    .hero .chg .chgp{font-size:13px; font-weight:600; margin-left:2px;}
     .hero .approx{font-size:13px; color:var(--muted); margin-top:2px;}
 
     .section-title{font-size:14px; font-weight:700; color:var(--muted); margin:18px 4px 10px;}
@@ -2325,7 +2337,7 @@
         +   '<div class="chart-wrap" style="height:300px;"><canvas id="coinTrend"></canvas></div>'
         + '</div>'
         + '<div class="card" style="margin-bottom:14px;"><div style="font-size:12px;color:var(--muted);margin-bottom:6px;">코인 비중</div>'
-        +   '<div class="alloc-wrap" style="height:200px;"><canvas id="coinTree"></canvas></div></div>'
+        +   '<div class="alloc-wrap" id="coinTreeWrap" style="height:200px;"><canvas id="coinTree"></canvas></div><div id="coinBar" style="display:none;"></div></div>'
         + '<div id="coinList"></div>';
       document.getElementById('coinApp').innerHTML = html;
       redrawCoin();
@@ -2506,6 +2518,22 @@
     function drawCoinTree(list){
       var el=document.getElementById('coinTree');
       if(!el || !list.length){ if(coinTreemap){coinTreemap.destroy();coinTreemap=null;} return; }
+      // 한 코인이 80% 이상이면 트리맵은 큰 상자 하나뿐 → 얇은 가로 누적 막대 1줄 + 범례로 대체
+      var wrap=document.getElementById('coinTreeWrap'), bar=document.getElementById('coinBar');
+      var tot=list.reduce(function(s,c){ return s+(c.value||0); },0);
+      var srt=list.slice().sort(function(a,b){ return b.value-a.value; });
+      if(wrap && bar && tot>0 && srt[0].value/tot>=0.8){
+        if(coinTreemap){ coinTreemap.destroy(); coinTreemap=null; }
+        wrap.style.display='none'; bar.style.display='';
+        bar.innerHTML='<div class="cbar">'+srt.map(function(c){
+            var w=c.value/tot*100; return '<span style="width:'+w.toFixed(2)+'%;background:'+treeHeat(c.dayChange?(c.dayPct||0):0)+'" title="'+c.name+' '+w.toFixed(1)+'%"></span>'; }).join('')+'</div>'
+          + '<div class="cbar-lg">'+srt.map(function(c){
+            var w=c.value/tot*100;
+            return '<div><i style="background:'+treeHeat(c.dayChange?(c.dayPct||0):0)+'"></i><b>'+c.name+'</b><span class="w">'+w.toFixed(1)+'%</span>'
+              + '<span class="v">'+won(c.value)+'</span><span class="'+cls(c.dayChange)+'">'+sign(c.dayChange)+won(Math.abs(c.dayChange))+' ('+pct(c.dayPct||0)+')</span></div>'; }).join('')+'</div>';
+        return;
+      }
+      if(wrap && bar){ wrap.style.display=''; bar.style.display='none'; }
       var tree=list.map(function(c){ return { name:c.name, value:c.value, change:c.dayChange, pct:c.dayPct, weight:c.weightPct }; });
       function color(d){
         return treeHeat(d.change ? (d.pct||0) : 0);
@@ -3617,7 +3645,10 @@
         + '<div class="hero-left">'
         +   '<div class="label">총 자산</div>'
         +   '<div class="total">' + won(c.totalAsset||0) + '</div>'
-        +   '<div class="chg ' + cls(chg) + '">' + sign(chg) + won(Math.abs(chg)) + ' <span class="pill">전일比</span></div>'
+        +   '<div class="chg ' + cls(chg) + '">' + sign(chg) + won(Math.abs(chg)) + ' <span class="pill">전일比</span>'
+        +     (function(){ var pv=(c.totalAsset||0)-chg; if(!(pv>0)) return ''; var p=chg/pv*100;   // 전일 대비 등락률 0.00%
+                return ' <span class="chgp">'+(p>0?'+':(p<0?'-':''))+Math.abs(p).toFixed(2)+'%</span>'; })()
+        +   '</div>'
         +   (divi ? '<div class="divi"><div class="dl">월 배당</div><div class="dv">' + won(divi) + '</div></div>' : '')
         +   idxHtml
         + '</div>'
