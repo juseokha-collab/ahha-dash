@@ -3041,7 +3041,7 @@
         +   '<span class="gch '+cls(s.prevChange||0)+'">('+sign(s.prevChange||0)+won(Math.abs(s.prevChange||0))+')</span></span></span>';
     }
     function grpLine(n, v, tot, color, tint, info){   // tint: 이름 글자에도 자산군 색 · info: 종목 정보(표 펼침)
-      return '<div class="gd'+(info?' gdi':'')+'"><span class="gdn"'+(tint?' style="color:'+(typeof tint==='string'?tint:color)+';font-weight:600;"':'')+'>'+(color?'<i style="background:'+color+'"></i>':'')+n+'</span>'+(info||'')+'<span class="gp">'+(v/tot*100).toFixed(1)+'%</span><span class="ga">'+eokMan(v)+'</span></div>';
+      return '<div class="gd'+(info?' gdi':'')+'"><span class="gdn" title="'+n+'"'+(tint?' style="color:'+(typeof tint==='string'?tint:color)+';font-weight:600;"':'')+'>'+(color?'<i style="background:'+color+'"></i>':'')+n+'</span>'+(info||'')+'<span class="gp">'+(v/tot*100).toFixed(1)+'%</span><span class="ga">'+eokMan(v)+'</span></div>';
     }
     // 표: 자산군별 비중(큰 순) — 막대 전체 길이 = 100%
     function renderGroupBars(list){
