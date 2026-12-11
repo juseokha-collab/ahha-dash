@@ -240,8 +240,8 @@
     .gr{display:flex; align-items:center; gap:10px; padding:5px 0; font-size:12px; cursor:pointer;}
     .gr .gn{flex:0 0 88px; font-weight:600; white-space:nowrap;}
     .gr.gacc .gn{flex-basis:58px;}
-    .gr .gt{flex:1 1 auto; min-width:0; height:14px; background:var(--card2); border-radius:0 4px 4px 0; overflow:hidden;}
-    .gr .gf{display:block; height:100%; border-radius:0 4px 4px 0;}
+    .gr .gt{flex:1 1 auto; min-width:0; height:10px; background:rgba(255,255,255,.04); border-radius:5px; overflow:hidden;}
+    .gr .gf{display:block; height:100%; border-radius:5px; background-image:linear-gradient(90deg, rgba(26,32,48,.45), rgba(26,32,48,0));}   /* 왼쪽이 살짝 어두운 은은한 그라데이션 */
     .gr .gs{flex:1 1 auto; min-width:0; height:20px; display:flex; gap:2px;}
     .gr .gs span{min-width:0; border-radius:4px; color:#10141f; font-size:10.5px; font-weight:700; line-height:20px; padding-left:0; text-align:center; white-space:nowrap;}
     .gp, .ga{flex:0 0 auto; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums;}
@@ -2983,13 +2983,13 @@
 
     // ── 자산군(7개) ── 종목코드로 분류(이름을 바꿔도 유지), 목록에 없는 새 종목은 이름 규칙으로 추정
     var ST_GROUPS = [   // 순서·색 고정(색은 어두운 배경 기준 색각 검증)
-      { k:'semi',  n:'반도체',           c:'#338ced', codes:['005930','005935','000660'] },
-      { k:'cc',    n:'커버드콜',         c:'#e76624', codes:['486290','474220','482730','458760'] },
-      { k:'kidx',  n:'국내 지수',        c:'#00a888', codes:['102110'] },
-      { k:'bond',  n:'채권혼합',         c:'#d28e05', codes:['435420','438100','438080','472170','251600'] },
-      { k:'kr',    n:'국내 개별·테마',   c:'#e24d8b', codes:['005380','005387','0117V0'] },
-      { k:'us',    n:'미국 주식형',      c:'#0aac23', codes:['458730','360750','368590','457480'] },
-      { k:'cash',  n:'현금성·기타',      c:'#9887ef', codes:['455030'] }
+      { k:'semi',  n:'반도체',           c:'#6b93d6', codes:['005930','005935','000660'] },
+      { k:'cc',    n:'커버드콜',         c:'#d08a62', codes:['486290','474220','482730','458760'] },
+      { k:'kidx',  n:'국내 지수',        c:'#5aa89a', codes:['102110'] },
+      { k:'bond',  n:'채권혼합',         c:'#c4a464', codes:['435420','438100','438080','472170','251600'] },
+      { k:'kr',    n:'국내 개별·테마',   c:'#c27f9e', codes:['005380','005387','0117V0'] },
+      { k:'us',    n:'미국 주식형',      c:'#7fae72', codes:['458730','360750','368590','457480'] },
+      { k:'cash',  n:'현금성·기타',      c:'#9a91cf', codes:['455030'] }
     ];
     var K200_SEMI = { pct:55.95, asof:'26.12.10' };   // TIGER 200 내 삼성전자 31.19% + SK하이닉스 24.76% (네이버 ETF 구성)
     function stGroupOf(s){
@@ -3026,7 +3026,7 @@
       var h = ST_GROUPS.filter(function(g){ return by[g.k]; }).sort(function(a,b){ return by[b.k].v-by[a.k].v; }).map(function(g){
         var o=by[g.k], p=o.v/tot*100;
         o.items.sort(function(a,b){ return b.value-a.value; });
-        return '<div class="gr"'+grpRowAttr()+'><span class="gn">'+g.n+'</span><span class="gt"><span class="gf" style="width:'+p.toFixed(2)+'%;background:'+g.c+'"></span></span>'
+        return '<div class="gr"'+grpRowAttr()+'><span class="gn">'+g.n+'</span><span class="gt"><span class="gf" style="width:'+p.toFixed(2)+'%;background-color:'+g.c+'"></span></span>'
           + '<span class="gp">'+p.toFixed(1)+'%</span><span class="ga">'+eokMan(o.v)+'</span></div>'
           + '<div class="gdet" style="display:none;">'+o.items.map(function(s){ return grpLine(s.name, s.value, tot, '', false, grpInfo(s)); }).join('')+'</div>';
       }).join('');
