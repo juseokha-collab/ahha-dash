@@ -3003,6 +3003,22 @@
       if(/(TIGER|KODEX|RISE|ACE|PLUS) ?200|코스피|코스닥/i.test(nm)) return 'kidx';
       return 'kr';
     }
+    // 자산군 색 = 비중 순위로 지정: 1위 골드 · 2위 세이지 · 3위 딥그린 · 나머지 회색 계열
+    //  c=막대색, t=글자 강조색(어두운 배경에서 읽히게), tx=막대 위 % 글자색
+    var GRP_RANK_COL = [
+      { c:'#c8a96b', t:'#d4b77c', tx:'#10141f' },
+      { c:'#93ad94', t:'#a6bfa7', tx:'#10141f' },
+      { c:'#3e5e4a', t:'#7fa58b', tx:'#e8edf5' },
+      { c:'#8d929c', t:'#a4a9b2', tx:'#10141f' },
+      { c:'#6f747e', t:'#969ba4', tx:'#e8edf5' },
+      { c:'#585d67', t:'#8a8f98', tx:'#e8edf5' },
+      { c:'#474b54', t:'#7d828b', tx:'#e8edf5' }
+    ];
+    function rankGroupColors(list){
+      var by={}; list.forEach(function(s){ var k=stGroupOf(s); by[k]=(by[k]||0)+(s.value||0); });
+      ST_GROUPS.slice().sort(function(a,b){ return (by[b.k]||0)-(by[a.k]||0); })
+        .forEach(function(g,i){ var r=GRP_RANK_COL[Math.min(i,GRP_RANK_COL.length-1)]; g.c=r.c; g.t=r.t; g.tx=r.tx; });
+    }
     function eokMan(v){ return v>=1e8 ? (v/1e8).toFixed(2)+'억' : Math.round(v/1e4).toLocaleString('ko-KR')+'만'; }
     function toggleGrp(row){ var d=row.nextElementSibling, open=d.style.display==='none'; d.style.display=open?'':'none'; row.setAttribute('aria-expanded', open); }
     function grpRowAttr(){ return ' role="button" tabindex="0" aria-expanded="false" onclick="toggleGrp(this)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleGrp(this);}"'; }
@@ -3016,13 +3032,14 @@
         +   '<span class="gch '+cls(s.prevChange||0)+'">('+sign(s.prevChange||0)+won(Math.abs(s.prevChange||0))+')</span></span></span>';
     }
     function grpLine(n, v, tot, color, tint, info){   // tint: 이름 글자에도 자산군 색 · info: 종목 정보(표 펼침)
-      return '<div class="gd'+(info?' gdi':'')+'"><span class="gdn"'+(tint?' style="color:'+color+';font-weight:600;"':'')+'>'+(color?'<i style="background:'+color+'"></i>':'')+n+'</span>'+(info||'')+'<span class="gp">'+(v/tot*100).toFixed(1)+'%</span><span class="ga">'+eokMan(v)+'</span></div>';
+      return '<div class="gd'+(info?' gdi':'')+'"><span class="gdn"'+(tint?' style="color:'+(typeof tint==='string'?tint:color)+';font-weight:600;"':'')+'>'+(color?'<i style="background:'+color+'"></i>':'')+n+'</span>'+(info||'')+'<span class="gp">'+(v/tot*100).toFixed(1)+'%</span><span class="ga">'+eokMan(v)+'</span></div>';
     }
     // 표: 자산군별 비중(큰 순) — 막대 전체 길이 = 100%
     function renderGroupBars(list){
       var tot=0, by={};
       list.forEach(function(s){ var v=s.value||0, k=stGroupOf(s); tot+=v; (by[k]=by[k]||{v:0,items:[]}).v+=v; by[k].items.push(s); });
       if(!(tot>0)) return '';
+      rankGroupColors(list);
       var h = ST_GROUPS.filter(function(g){ return by[g.k]; }).sort(function(a,b){ return by[b.k].v-by[a.k].v; }).map(function(g){
         var o=by[g.k], p=o.v/tot*100;
         o.items.sort(function(a,b){ return b.value-a.value; });
@@ -3048,18 +3065,19 @@
       var rows=Object.keys(acc).map(function(n){ return acc[n]; }).sort(function(a,b){ return b.v-a.v; });
       if(!rows.length) return '';
       if(rows.length>1) rows.unshift(all);
+      rankGroupColors(list);
       var gs=ST_GROUPS.filter(function(g){ return used[g.k]; });
       return '<div class="gleg">'+gs.map(function(g){ return '<span><i style="background:'+g.c+'"></i>'+g.n+'</span>'; }).join('')+'</div>'
         + rows.map(function(a){
           var parts=gs.filter(function(g){ return a.g[g.k]>0; });
           return '<div class="gr gacc"'+grpRowAttr()+'><span class="gn">'+a.n+'</span><span class="gs">'
             + parts.map(function(g){ var p=a.g[g.k]/a.v*100;
-                return '<span style="flex:'+p.toFixed(3)+' 1 0;background:'+g.c+'" title="'+g.n+' '+p.toFixed(1)+'%">'+(p>=15?Math.round(p)+'%':'')+'</span>'; }).join('')
+                return '<span style="flex:'+p.toFixed(3)+' 1 0;background:'+g.c+';color:'+(g.tx||'#10141f')+'" title="'+g.n+' '+p.toFixed(1)+'%">'+(p>=15?Math.round(p)+'%':'')+'</span>'; }).join('')
             + '</span><span class="ga">'+eokMan(a.v)+'</span></div>'
             + '<div class="gdet" style="display:none;">'
             + (a.items   // 계좌 = 개별 종목(막대와 같은 자산군 순서, 그 안에서 큰 순) / 전체 = 자산군 합계
                 ? parts.map(function(g){ return a.items.filter(function(t){ return t.k===g.k; }).sort(function(x,y){ return y.v-x.v; })
-                    .map(function(t){ return grpLine(t.n, t.v, a.v, g.c, true); }).join(''); }).join('')
+                    .map(function(t){ return grpLine(t.n, t.v, a.v, g.c, g.t||true); }).join(''); }).join('')
                 : parts.slice().sort(function(x,y){ return a.g[y.k]-a.g[x.k]; }).map(function(g){ return grpLine(g.n, a.g[g.k], a.v, g.c); }).join(''))
             + '</div>';
         }).join('');
