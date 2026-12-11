@@ -231,6 +231,14 @@
     .gd{display:flex; gap:10px; padding:3px 0; font-size:11.5px; color:var(--muted);}
     .gd .gdn{flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
     .gd .gp{font-weight:600; color:var(--txt);}
+    /* 표 펼침 종목 줄: 종목명 | 주식수 · 수익률 · 평단 · 현재가 | 비중 | 금액 — 칸 고정폭 우측정렬로 세로 정렬 */
+    .gd.gdi{align-items:baseline;}
+    .gd.gdi .gdn{flex:0 0 190px;}
+    .gi{flex:1 1 auto; min-width:0; display:flex; justify-content:flex-end; gap:12px; white-space:nowrap; font-variant-numeric:tabular-nums;}
+    .gi > span{text-align:right;} .gi .gq{width:72px;} .gi .gr2{width:56px; font-weight:600;} .gi .gv{width:96px;}
+    .gi em{font-style:normal; margin-right:4px; opacity:.75;}
+    @media(max-width:560px){ .gd.gdi .gi{display:none;} .gd.gdi .gdn{flex:1 1 auto;} }   /* 폰: 기존대로(정보 칸 없음) */
+    body.privacy .gi .gq{filter:blur(6px); -webkit-filter:blur(6px);}
     .gleg{display:flex; flex-wrap:wrap; gap:4px 12px; margin:2px 0 8px; font-size:11px; color:var(--muted);}
     .gleg i, .gd i{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px;}
     .gnote{margin-top:8px; font-size:11px; color:var(--muted); line-height:1.5;} .gnote b{color:var(--txt);}
@@ -2962,8 +2970,14 @@
     function eokMan(v){ return v>=1e8 ? (v/1e8).toFixed(2)+'억' : Math.round(v/1e4).toLocaleString('ko-KR')+'만'; }
     function toggleGrp(row){ var d=row.nextElementSibling, open=d.style.display==='none'; d.style.display=open?'':'none'; row.setAttribute('aria-expanded', open); }
     function grpRowAttr(){ return ' role="button" tabindex="0" aria-expanded="false" onclick="toggleGrp(this)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleGrp(this);}"'; }
-    function grpLine(n, v, tot, color, tint){   // tint: 이름 글자에도 자산군 색
-      return '<div class="gd"><span class="gdn"'+(tint?' style="color:'+color+';font-weight:600;"':'')+'>'+(color?'<i style="background:'+color+'"></i>':'')+n+'</span><span class="gp">'+(v/tot*100).toFixed(1)+'%</span><span class="ga">'+eokMan(v)+'</span></div>';
+    // 표 펼침: 종목 정보(주식수 · 수익률 · 평단 · 현재가)
+    function grpInfo(s){
+      var avg = (s.qty>0 && s.cost>0) ? Math.round(s.cost/s.qty) : 0;
+      return '<span class="gi"><span class="gq">'+won(s.qty)+'주</span><span class="gr2 '+cls(s.growthPct||0)+'">'+pct1(s.growthPct||0)+'</span>'
+        + '<span class="gv"><em>평단</em>'+(avg?won(avg):'-')+'</span><span class="gv"><em>현재</em>'+won(s.price||0)+'</span></span>';
+    }
+    function grpLine(n, v, tot, color, tint, info){   // tint: 이름 글자에도 자산군 색 · info: 종목 정보(표 펼침)
+      return '<div class="gd'+(info?' gdi':'')+'"><span class="gdn"'+(tint?' style="color:'+color+';font-weight:600;"':'')+'>'+(color?'<i style="background:'+color+'"></i>':'')+n+'</span>'+(info||'')+'<span class="gp">'+(v/tot*100).toFixed(1)+'%</span><span class="ga">'+eokMan(v)+'</span></div>';
     }
     // 표: 자산군별 비중(큰 순) — 막대 전체 길이 = 100%
     function renderGroupBars(list){
@@ -2975,7 +2989,7 @@
         o.items.sort(function(a,b){ return b.value-a.value; });
         return '<div class="gr"'+grpRowAttr()+'><span class="gn">'+g.n+'</span><span class="gt"><span class="gf" style="width:'+p.toFixed(2)+'%;background:'+g.c+'"></span></span>'
           + '<span class="gp">'+p.toFixed(1)+'%</span><span class="ga">'+eokMan(o.v)+'</span></div>'
-          + '<div class="gdet" style="display:none;">'+o.items.map(function(s){ return grpLine(s.name, s.value, tot); }).join('')+'</div>';
+          + '<div class="gdet" style="display:none;">'+o.items.map(function(s){ return grpLine(s.name, s.value, tot, '', false, grpInfo(s)); }).join('')+'</div>';
       }).join('');
       var k2=0; list.forEach(function(s){ if(/102110$/.test(s.code||'')) k2+=s.value||0; });
       if(k2>0){
