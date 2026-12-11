@@ -898,7 +898,7 @@
       redrawDiv();
     }
     function setDivLayout(v){
-      divLayout = v;
+      divLayout = v; setTimeout(saveViewState, 0);
       document.getElementById('dvStock').classList.toggle('on', v==='stock');
       document.getElementById('dvCal').classList.toggle('on', v==='cal');
       document.getElementById('dvAcct').classList.toggle('on', v==='acct');
@@ -1383,6 +1383,10 @@
       _swingPeriod='all';
       renderReview('all'); renderSwingSummaries('all'); renderRevChart('all'); renderByStock('all'); renderByBuyStock('all');
       if(canEdit) renderRecentTable();
+      if(_pendingSwingP && _pendingSwingP!=='all'){   // 새로고침 전 보던 성과리뷰 기간 복원
+        var pb=document.querySelector('.rev-seg button[onclick*="\''+_pendingSwingP+'\'"]'); if(pb) setReviewPeriod(_pendingSwingP, pb);
+      }
+      _pendingSwingP=null;
     }
     // 성과 리뷰 기간 탭
     var _review={};
@@ -1399,6 +1403,7 @@
       var bs=btn.parentNode.querySelectorAll('button'); for(var i=0;i<bs.length;i++) bs[i].classList.remove('on'); btn.classList.add('on');
       _swingPeriod=p;
       renderReview(p); renderSwingSummaries(p); renderRevChart(p); renderByStock(p); renderByBuyStock(p);
+      saveViewState();
     }
     // 성과 리뷰 일자별 흐름(B안): '그날 종가'로 재평가한 진짜 히스토리 (서버 revSeries)
     //  · 추정손익(d)=Σ(매수 date≤d) 수량×(종가_d−매수가) / 기회비용(d)=Σ(매도 date≤d) 수량×(매도가−종가_d) / Swing Result=둘의 합
@@ -2354,9 +2359,9 @@
         +   '</select>'
         +   '<select id="cnSearch" onchange="redrawCoin()">'+copts+'</select>'
         +   '<div class="seg">'
-        +     '<button id="cyHeat" onclick="setCoinLayout(\'heatmap\')">히트맵</button>'
-        +     '<button id="cyTable" onclick="setCoinLayout(\'table\')">표</button>'
-        +     '<button id="cyCard" class="on" onclick="setCoinLayout(\'card\')">카드</button>'
+        +     '<button id="cyHeat" class="'+(coinLayout==='heatmap'?'on':'')+'" onclick="setCoinLayout(\'heatmap\')">히트맵</button>'
+        +     '<button id="cyTable" class="'+(coinLayout==='table'?'on':'')+'" onclick="setCoinLayout(\'table\')">표</button>'
+        +     '<button id="cyCard" class="'+(coinLayout==='card'?'on':'')+'" onclick="setCoinLayout(\'card\')">카드</button>'
         +   '</div>'
         + '</div>'
         + '<div id="coinBtc"></div>'
@@ -2443,7 +2448,7 @@
       document.getElementById('cyHeat').classList.toggle('on', v==='heatmap');
       document.getElementById('cyTable').classList.toggle('on', v==='table');
       document.getElementById('cyCard').classList.toggle('on', v==='card');
-      redrawCoin();
+      redrawCoin(); saveViewState();
     }
 
     function curCoins(){
@@ -2620,10 +2625,33 @@
         .getCardReturns(AUTH, v);
     }
 
+    // 스크롤 위치 저장(탭별) / 복원 — 새로고침 시 마지막으로 보던 위치로
+    var _pendingSwingP=null;
+    try{ if('scrollRestoration' in history) history.scrollRestoration='manual'; }catch(e){}
+    (function(){ var tmr=null;
+      window.addEventListener('scroll', function(){ if(tmr) return; tmr=setTimeout(function(){ tmr=null;
+        try{ var m=JSON.parse(localStorage.getItem('viewScroll')||'{}'); m[currentView]=Math.round(window.scrollY); localStorage.setItem('viewScroll', JSON.stringify(m)); }catch(e){} }, 400); }, {passive:true});
+    })();
+    function restoreScroll(v){
+      var y=0; try{ y=(JSON.parse(localStorage.getItem('viewScroll')||'{}')[v])||0; }catch(e){}
+      if(!(y>0)) return;
+      var t0=Date.now(), reached=0, stop=false;
+      ['wheel','touchstart','keydown','mousedown'].forEach(function(ev){ window.addEventListener(ev, function(){ stop=true; }, {once:true, passive:true}); });
+      (function tick(){
+        if(stop || currentView!==v) return;
+        if(document.documentElement.scrollHeight >= y + window.innerHeight - 4){   // 내용이 충분히 길어졌을 때만
+          window.scrollTo(0, y); if(!reached) reached=Date.now();
+        }
+        // 데이터 로딩(최대 60초) 기다림 → 도달 후 4초간은 늦게 그려지는 차트에 밀리지 않게 유지. 사용자가 스크롤하면 즉시 중단
+        if(reached ? (Date.now()-reached < 4000) : (Date.now()-t0 < 60000)) setTimeout(tick, 300);
+      })();
+    }
     // 마지막 화면·선택 유지 — localStorage에 저장/복원 (앱을 껐다 켜도 복원, 데이터는 새로 로드)
     function saveViewState(){
       try{
-        var st = { v: currentView };
+        var st = { v: currentView,
+          trend: { on:_grpTrendOn, per:_grpTrendPer, mode:_grpTrendMode },   // Stock 표 변동추이
+          coinLayout: coinLayout, divLayout: divLayout, swingP: _swingPeriod };
         if(currentView==='stock'){
           var a=document.getElementById('stAcct'), so=document.getElementById('stSort');
           st.sel = stockSel.slice();
@@ -2636,9 +2664,17 @@
     }
     function restoreViewState(){
       var st=null; try{ st=JSON.parse(localStorage.getItem('viewState')||'null'); }catch(e){}
-      if(!st || !st.v || st.v==='dashboard') return;
-      if(st.v==='stock') pendingRestore = st;   // buildStockUI에서 적용
-      switchView(st.v);
+      if(!st || !st.v) return;
+      // 탭 안 세부 선택 복원
+      if(st.trend){ _grpTrendOn=!!st.trend.on; if(st.trend.per) _grpTrendPer=st.trend.per; if(st.trend.mode) _grpTrendMode=st.trend.mode; }
+      if(st.coinLayout) coinLayout=st.coinLayout;
+      if(st.divLayout) divLayout=st.divLayout;
+      if(st.swingP) _pendingSwingP=st.swingP;
+      if(st.v!=='dashboard'){
+        if(st.v==='stock') pendingRestore = st;   // buildStockUI에서 적용
+        switchView(st.v);
+      }
+      restoreScroll(st.v);   // 탭 전환 후: 데이터가 그려져 페이지가 길어지면 마지막 스크롤 위치로
     }
 
     // 대시보드 계좌별 비중 → 해당 구좌로 Stock 화면 이동
@@ -2691,8 +2727,8 @@
         +     '<div class="msel-panel" id="stPickPanel" onclick="event.stopPropagation()"></div>'
         +   '</div>'
         +   '<div class="seg">'
-        +     '<button id="lyCard" class="'+(stockLayout==='card'?'on':'')+'" onclick="setLayout(\'card\')">카드</button>'
         +     '<button id="lyTable" class="'+(stockLayout==='table'?'on':'')+'" onclick="setLayout(\'table\')">표</button>'
+        +     '<button id="lyCard" class="'+(stockLayout==='card'?'on':'')+'" onclick="setLayout(\'card\')">카드</button>'
         +     '<button id="lyHeat" class="'+(stockLayout==='heatmap'?'on':'')+'" onclick="setLayout(\'heatmap\')">히트맵</button>'
         +   '</div>'
         + '</div>'
