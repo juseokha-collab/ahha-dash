@@ -256,11 +256,12 @@
     /* 펼침 종목 정보: 모든 칸 고정폭(줄어들지 않음)·우측정렬 → 종목 간 세로선 일치. 수익률↔평단 사이는 남는 폭만큼 여백 */
     .gi{flex:1 1 auto; min-width:0; display:flex; justify-content:flex-start; gap:8px; white-space:nowrap; font-variant-numeric:tabular-nums;}
     .gi > span{flex:0 0 auto; text-align:right;} .gi .gq{width:54px;} .gi .gr2{width:52px; font-weight:600;}
-    .gi em{font-style:normal; opacity:.75;}
+    .gi em{font-style:normal; opacity:.75; margin-right:4px;}   /* 라벨은 숫자 바로 앞(최소 여백) */
     .gi b{font-weight:600;}
-    .gi .gv{display:inline-flex; justify-content:space-between; align-items:baseline; width:108px;}
-    .gi .gva{margin-left:auto; padding-left:14px;}
-    .gi .gvc{width:auto;} .gi .gvc b{display:inline-block; width:74px; text-align:right;}
+    .gi .gv{display:inline-flex; justify-content:flex-end; align-items:baseline; width:100px;}   /* 숫자 우측정렬 고정폭 */
+    .gi .gva{margin-left:auto; padding-left:10px;}
+    .gi .gvc{width:auto; margin-left:14px;}   /* 평단 금액 ↔ 현재 사이는 넓게 */
+    .gi .gvp{display:inline-flex; justify-content:flex-end; align-items:baseline; width:96px;}
     .gi .gch{display:inline-block; width:80px; text-align:right; font-size:10.5px;}
     @media(max-width:560px){ .gd.gdi .gi{display:none;} .gd.gdi .gdn{flex:1 1 auto;} }   /* 폰: 기존대로(정보 칸 없음) */
     body.privacy .gi .gq{filter:blur(6px); -webkit-filter:blur(6px);}
@@ -3037,7 +3038,7 @@
       return '<span class="gi"><span class="gq">'+won(s.qty)+'주</span><span class="gr2 '+cls(s.growthPct||0)+'">'+pct1(s.growthPct||0)+'</span>'
         // 평단: 현재가보다 낮으면 빨강·높으면 파랑 / 현재가: 전일보다 오르면 빨강·내리면 파랑 + (전일比 금액)
         + '<span class="gv gva"><em>평단</em>'+(avg?'<b class="'+cls((s.price||0)-avg)+'">'+won(avg)+'</b>':'-')+'</span>'
-        + '<span class="gv gvc"><em>현재</em><b class="'+cls(s.prevChange||0)+'">'+won(s.price||0)+'</b>'
+        + '<span class="gv gvc"><span class="gvp"><em>현재</em><b class="'+cls(s.prevChange||0)+'">'+won(s.price||0)+'</b></span>'
         +   '<span class="gch '+cls(s.prevChange||0)+'">('+sign(s.prevChange||0)+won(Math.abs(s.prevChange||0))+')</span></span></span>';
     }
     function grpLine(n, v, tot, color, tint, info){   // tint: 이름 글자에도 자산군 색 · info: 종목 정보(표 펼침)
