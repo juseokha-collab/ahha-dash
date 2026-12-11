@@ -239,6 +239,15 @@
     /* Stock 탭: 자산군별 비중(표) · 계좌별 자산군 구성(히트맵) */
     .gr{display:flex; align-items:center; gap:10px; padding:5px 0; font-size:12px; cursor:pointer;}
     .gr .gn{flex:0 0 88px; font-weight:600; white-space:nowrap;}
+    .gr .gdc{flex:0 0 52px; text-align:right; font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap;}   /* 자산군 전일比 % */
+    .gr .gdc.up{color:var(--up-soft);} .gr .gdc.down{color:var(--down-soft);}
+    @media(max-width:560px){   /* 폰: 등락률은 자산군 이름 아래 줄로 → 막대 폭 확보 */
+      .gr:has(.gdc){display:grid; grid-template-columns:88px minmax(0,1fr) 44px 58px; column-gap:10px; row-gap:0; align-items:center;}
+      .gr:has(.gdc) .gn{grid-column:1; grid-row:1;}
+      .gr:has(.gdc) .gdc{grid-column:1; grid-row:2; text-align:left; font-size:10.5px;}
+      .gr:has(.gdc) .gt{grid-column:2; grid-row:1 / span 2;}
+      .gr:has(.gdc) .gp{grid-column:3; grid-row:1 / span 2;} .gr:has(.gdc) .ga{grid-column:4; grid-row:1 / span 2;}
+    }
     .gr.gacc .gn{flex-basis:58px;}
     .gr .gt{flex:1 1 auto; min-width:0; height:10px; background:rgba(255,255,255,.04); border-radius:5px; overflow:hidden;}
     .gr .gf{display:block; height:100%; border-radius:5px; background-image:linear-gradient(90deg, rgba(26,32,48,.45), rgba(26,32,48,0));}   /* 왼쪽이 살짝 어두운 은은한 그라데이션 */
@@ -3064,7 +3073,10 @@
       var h = ST_GROUPS.filter(function(g){ return by[g.k]; }).sort(function(a,b){ return by[b.k].v-by[a.k].v; }).map(function(g){
         var o=by[g.k], p=o.v/tot*100;
         o.items.sort(function(a,b){ return b.value-a.value; });
-        return '<div class="gr"'+grpRowAttr()+'><span class="gn">'+g.n+'</span><span class="gt"><span class="gf" style="width:'+p.toFixed(2)+'%;background-color:'+g.c+'"></span></span>'
+        return '<div class="gr"'+grpRowAttr()+'><span class="gn">'+g.n+'</span>'
+          + (function(){ var dc=o.items.reduce(function(a,s){ return a+(s.dayChange||0); },0), pv=o.v-dc, dp=pv>0?dc/pv*100:0;   // 자산군 전일比 % = Σ전일比 ÷ Σ전일 평가액
+              return '<span class="gdc '+cls(dp)+'">'+(dp>0?'+':(dp<0?'-':''))+Math.abs(dp).toFixed(2)+'%</span>'; })()
+          + '<span class="gt"><span class="gf" style="width:'+p.toFixed(2)+'%;background-color:'+g.c+'"></span></span>'
           + '<span class="gp">'+p.toFixed(1)+'%</span><span class="ga">'+eokMan(o.v)+'</span></div>'
           + '<div class="gdet" style="display:none;">'+o.items.map(function(s){ return grpLine(s.name, s.value, tot, '', false, grpInfo(s)); }).join('')+'</div>';
       }).join('');
