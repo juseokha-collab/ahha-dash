@@ -241,6 +241,15 @@
     .gr .gn{flex:0 0 88px; font-weight:600; white-space:nowrap;}
     .gr .gdc{flex:0 0 52px; text-align:right; font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap;}   /* 자산군 전일比 % */
     .gr .gdc.up{color:var(--up-soft);} .gr .gdc.down{color:var(--down-soft);}
+    .gtr-head{display:flex; align-items:center; justify-content:space-between; gap:8px;}
+    .gtr-btn{flex:0 0 auto; font-size:11px; font-weight:600; padding:3px 10px; border-radius:14px; cursor:pointer;
+      background:transparent; color:var(--muted); border:1px solid var(--line);}
+    .gtr-btn:hover{color:var(--txt);} .gtr-btn.on{color:#10141f; background:var(--accent); border-color:var(--accent);}
+    .gtr-box{margin-top:12px; padding-top:10px; border-top:1px solid var(--line);}
+    .gtr-ctl{display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;}
+    .gtr-ctl .seg button{font-size:11.5px;}
+    .gtr-st{font-size:11px; color:var(--muted); min-height:0;}
+    .gtr-note{font-size:10.5px; color:var(--muted); margin-top:6px;}
     @media(max-width:560px){   /* 폰: 등락률은 자산군 이름 아래 줄로 → 막대 폭 확보 */
       .gr:has(.gdc){display:grid; grid-template-columns:88px minmax(0,1fr) 44px 58px; column-gap:10px; row-gap:0; align-items:center;}
       .gr:has(.gdc) .gn{grid-column:1; grid-row:1;}
@@ -2852,8 +2861,12 @@
         var sub = function(t){ return ' <span style="font-weight:500;color:var(--muted);font-size:11px;">· '+t+'</span>'; };
         if(grpView){
           var scope = (acct==='all'?'':acct+' · ')+(stockSel.length?'선택 종목 기준 · ':'');
-          if(title) title.innerHTML = stockLayout==='table' ? '자산군별 비중'+sub(scope+'누르면 종목 보기') : '계좌별 자산군 구성'+sub(scope+'누르면 상세 보기');
-          gbox.innerHTML = stockLayout==='table' ? renderGroupBars(list) : renderAcctGroups(list);
+          if(title) title.innerHTML = stockLayout==='table'
+            ? '<div class="gtr-head"><span>자산군별 비중'+sub(scope+'누르면 종목 보기')+'</span><button class="gtr-btn'+(_grpTrendOn?' on':'')+'" onclick="toggleGrpTrend()">변동추이</button></div>'
+            : '계좌별 자산군 구성'+sub(scope+'누르면 상세 보기');
+          _grpList = list;
+          gbox.innerHTML = stockLayout==='table' ? (renderGroupBars(list) + grpTrendHtml()) : renderAcctGroups(list);
+          if(stockLayout==='table' && _grpTrendOn) drawGrpTrend();
         } else {
           if(title) title.innerHTML = '종목 비중'+sub('+% = 수익률(원금대비) · (▲▼) = 전일대비 증감');
           drawStockTree(list);
@@ -3063,6 +3076,69 @@
     }
     function grpLine(n, v, tot, color, tint, info){   // tint: 이름 글자에도 자산군 색 · info: 종목 정보(표 펼침)
       return '<div class="gd'+(info?' gdi':'')+'"><span class="gdn" title="'+n+'"'+(tint?' style="color:'+(typeof tint==='string'?tint:color)+';font-weight:600;"':'')+'>'+(color?'<i style="background:'+color+'"></i>':'')+n+'</span>'+(info||'')+'<span class="gp">'+(v/tot*100).toFixed(1)+'%</span><span class="ga">'+eokMan(v)+'</span></div>';
+    }
+    // ── 자산군 변동추이(일별 등락률 / 누적) — 현재 보유수량 × 과거 일별 종가로 자산군 가치를 재구성
+    var _grpCloses=null, _grpClosesLoading=false, _grpTrendOn=false, _grpTrendPer=22, _grpTrendMode='day', _grpList=null, grpTrendChart=null;
+    var GRP_TREND_PERS=[[22,'1개월'],[66,'3개월'],[130,'6개월'],[260,'1년']];
+    function grpTrendHtml(){
+      var segP=GRP_TREND_PERS.map(function(p){ return '<button class="'+(_grpTrendPer===p[0]?'on':'')+'" onclick="setGrpTrend(\'per\','+p[0]+')">'+p[1]+'</button>'; }).join('');
+      var segM='<button class="'+(_grpTrendMode==='day'?'on':'')+'" onclick="setGrpTrend(\'mode\',\'day\')">일별 등락</button>'
+             + '<button class="'+(_grpTrendMode==='cum'?'on':'')+'" onclick="setGrpTrend(\'mode\',\'cum\')">누적</button>';
+      return '<div id="grpTrend" class="gtr-box" style="'+(_grpTrendOn?'':'display:none;')+'">'
+        + '<div class="gtr-ctl"><div class="seg">'+segM+'</div><div class="seg">'+segP+'</div></div>'
+        + '<div id="grpTrendSt" class="gtr-st"></div>'
+        + '<div class="chart-wrap" style="height:260px;"><canvas id="grpTrendChart"></canvas></div>'
+        + '<div class="gtr-note">현재 보유수량 기준으로 과거 종가를 적용한 자산군 가치의 변화 · 범례를 누르면 숨기기/보이기</div></div>';
+    }
+    function toggleGrpTrend(){ _grpTrendOn=!_grpTrendOn; redrawStock(); }
+    function setGrpTrend(k,v){ if(k==='per') _grpTrendPer=v; else _grpTrendMode=v; redrawStock(); }
+    function drawGrpTrend(){
+      var st=document.getElementById('grpTrendSt'), el=document.getElementById('grpTrendChart');
+      if(!el) return;
+      if(!_grpCloses){
+        if(st) st.textContent='일별 종가 불러오는 중… (처음 한 번 5~10초)';
+        if(!_grpClosesLoading){ _grpClosesLoading=true;
+          google.script.run
+            .withSuccessHandler(function(d){ _grpClosesLoading=false; _grpCloses=d||{dates:[],c:{}}; if(_grpTrendOn) drawGrpTrend(); })
+            .withFailureHandler(function(e){ _grpClosesLoading=false; var s=document.getElementById('grpTrendSt'); if(s) s.textContent='불러오기 실패: '+((e&&e.message)||e); })
+            .getGroupCloses(AUTH, 260);
+        }
+        return;
+      }
+      if(st) st.textContent='';
+      var list=_grpList||[], dates=_grpCloses.dates||[], C=_grpCloses.c||{}, L=dates.length;
+      if(L<3){ if(st) st.textContent='일별 데이터가 없습니다.'; return; }
+      var n0=Math.max(0, L-_grpTrendPer-1);
+      rankGroupColors(list);
+      // 종목별 종가 빈칸 채우기(앞값 유지, 맨 앞은 첫 값)
+      function filled(arr){ var out=arr.slice(), last=null, i;
+        for(i=0;i<out.length;i++){ if(out[i]>0) last=out[i]; else out[i]=last; }
+        var first=null; for(i=0;i<out.length;i++){ if(out[i]>0){ first=out[i]; break; } }
+        for(i=0;i<out.length && !(out[i]>0);i++) out[i]=first; return out; }
+      var gv={};   // 자산군별 일자 가치
+      list.forEach(function(s){ var a=C[s.name]; if(!a || !(s.qty>0)) return; var f=filled(a); if(!(f[L-1]>0)) return;
+        var k=stGroupOf(s), v=gv[k]=gv[k]||new Array(L).fill(0);
+        for(var i=0;i<L;i++) v[i]+= (f[i]||0)*s.qty; });
+      var tot={}; list.forEach(function(s){ var k=stGroupOf(s); tot[k]=(tot[k]||0)+(s.value||0); });
+      var labels=dates.slice(n0+1).map(function(d){ return d.slice(5).replace('-','/'); });
+      var sets=ST_GROUPS.filter(function(g){ return gv[g.k]; }).sort(function(a,b){ return (tot[b.k]||0)-(tot[a.k]||0); }).map(function(g,ri){
+        var v=gv[g.k], data=[];
+        for(var i=n0+1;i<L;i++){
+          var y = _grpTrendMode==='day' ? (v[i-1]>0 ? (v[i]/v[i-1]-1)*100 : null) : (v[n0]>0 ? (v[i]/v[n0]-1)*100 : null);
+          data.push(y==null?null:Math.round(y*100)/100);
+        }
+        return { label:g.n, data:data, borderColor:g.t||g.c, backgroundColor:g.t||g.c, borderWidth: ri<3?2.2:1.4,
+                 pointRadius:0, pointHoverRadius:3, tension:.1, spanGaps:true };   // 곡선 과장 없이(실제 일별 값 그대로)
+      });
+      if(grpTrendChart) grpTrendChart.destroy();
+      grpTrendChart=new Chart(el.getContext('2d'), { type:'line', data:{ labels:labels, datasets:sets },
+        options:{ responsive:true, maintainAspectRatio:false, interaction:{ mode:'index', intersect:false },
+          plugins:{ legend:{ labels:{ color:'#c3cad8', boxWidth:10, boxHeight:10, font:{size:11} } },
+            tooltip:{ itemSort:function(a,b){ return b.parsed.y-a.parsed.y; },
+              callbacks:{ label:function(c){ var y=c.parsed.y; return ' '+c.dataset.label+'  '+(y>0?'+':'')+y.toFixed(2)+'%'; } } } },
+          scales:{ x:{ ticks:{ color:'#8a94a8', font:{size:10}, maxTicksLimit:8, maxRotation:0 }, grid:{ color:'rgba(255,255,255,.04)' } },
+            y:{ ticks:{ color:'#8a94a8', font:{size:10}, callback:function(v){ return (v>0?'+':'')+v+'%'; } },
+                grid:{ color:function(c){ return c.tick && c.tick.value===0 ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.05)'; } } } } } });
     }
     // 표: 자산군별 비중(큰 순) — 막대 전체 길이 = 100%
     function renderGroupBars(list){
