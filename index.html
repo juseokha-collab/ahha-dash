@@ -2508,10 +2508,7 @@
       if(!el || !list.length){ if(coinTreemap){coinTreemap.destroy();coinTreemap=null;} return; }
       var tree=list.map(function(c){ return { name:c.name, value:c.value, change:c.dayChange, pct:c.dayPct, weight:c.weightPct }; });
       function color(d){
-        var mag=Math.min(Math.abs(d.pct)/3,1); var a=0.4+mag*0.5;
-        if(d.change>0) return 'rgba(229,57,53,'+a+')';
-        if(d.change<0) return 'rgba(41,121,255,'+a+')';
-        return 'rgba(120,130,150,.4)';
+        return treeHeat(d.change ? (d.pct||0) : 0);
       }
       var labels={ id:'cLbl', afterDatasetsDraw:function(ch){
         var ctx=ch.ctx;
@@ -3046,11 +3043,7 @@
       var tree = list.map(function(s){ return { name:s.name, value:s.value, growth:s.growthPct, profit:s.profit, dayChange:s.dayChange||0 }; });
       function col(d){
         var prev = d.value - d.dayChange;
-        var pctd = prev ? (d.dayChange/prev*100) : 0;     // 전일 대비 %
-        var mag = Math.min(Math.abs(pctd)/3, 1); var a = 0.4 + mag*0.5;
-        if(d.dayChange>0) return 'rgba(229,57,53,'+a+')';   // 상승=빨강
-        if(d.dayChange<0) return 'rgba(41,121,255,'+a+')';  // 하락=파랑
-        return 'rgba(120,130,150,.4)';
+        return treeHeat(prev ? (d.dayChange/prev*100) : 0);   // 전일 대비 %
       }
       var labels = {
         id:'stLbl',
@@ -3508,6 +3501,13 @@
     }
 
     // 공통 트리맵 타일: 좌상단(이름+%) · 중앙(평가금액) · 그 아래(전일비). 칸 크기에 따라 글자 자동 축소.
+    // 트리맵 공통 색: 전일 등락률(%)에 따라 차분한 빨강/파랑 — 작은 등락은 옅게, 큰 등락(5%↑)만 진하게
+    function treeHeat(pctd){
+      var mag = Math.min(Math.abs(pctd)/5, 1), a = (0.20 + Math.sqrt(mag)*0.55).toFixed(2);
+      if(pctd > 0.005)  return 'rgba(214,70,70,'+a+')';    // 상승=빨강
+      if(pctd < -0.005) return 'rgba(56,118,222,'+a+')';   // 하락=파랑
+      return 'rgba(120,130,150,.30)';
+    }
     function treeTile(ctx, x, y, w, h, name, pctText, valueText, chgText){
       if(w<40 || h<24) return;
       ctx.save(); ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip();
@@ -3991,12 +3991,7 @@
       });
       function tileColor(d){
         var prev = d.value - d.dayChange;
-        var rate = prev ? d.dayChange/prev : 0;          // 전일 대비 비율
-        var mag = Math.min(Math.abs(rate)*100, 3)/3;     // 0~3% 구간으로 명도
-        var a = 0.40 + mag*0.50;
-        if(d.dayChange > 0) return 'rgba(229,57,53,'+a+')';   // 상승=빨강
-        if(d.dayChange < 0) return 'rgba(41,121,255,'+a+')';  // 하락=파랑
-        return 'rgba(120,130,150,.42)';
+        return treeHeat(prev ? d.dayChange/prev*100 : 0);   // 전일 대비 %
       }
       // 각 칸에 계좌명 / 큰 % / 금액 3줄을 직접 그리는 플러그인
       var tileLabels = {
