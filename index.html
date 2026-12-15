@@ -358,6 +358,18 @@
     .dchg-m .dchg-ms span{font-weight:700;}
     .dchg-m .dchg-ms .dchg-cnt{display:inline-block; min-width:48px; text-align:right; color:var(--muted); font-weight:600; font-size:11px;}
     .dchg-m .dchg-ms .dchg-amt{display:inline-block; min-width:100px; text-align:right; font-weight:700; margin-left:10px;}
+    /* 배당 변동내역: Swing용 5칸 그리드 적용 제외 → 건수·금액 한 줄 */
+    .dchg-m .dchg-ms.dv{display:block; white-space:nowrap;}
+    .dchg-m .dchg-ms.dv .dchg-amt{display:inline-block;}
+    @media(max-width:560px){   /* 폰: 1줄=월·건수·증감·연배당, 2줄=월평균 */
+      .dchg-m:has(.dv){display:grid; grid-template-columns:38px minmax(0,1fr) auto; column-gap:8px; row-gap:3px; align-items:baseline;}
+      .dchg-m:has(.dv) .dchg-ms{grid-column:2; grid-row:1;}
+      .dchg-m:has(.dv) .dchg-ma{grid-column:3; grid-row:1; white-space:nowrap;}
+      .dchg-m:has(.dv) .dchg-mavg{grid-column:2 / 4; grid-row:2; margin-right:0;}
+      .dchg-m:has(.dv) .dchg-mavg span{min-width:0; margin-left:2px;}
+      .dchg-m .dchg-ms.dv .dchg-cnt{min-width:28px;}
+      .dchg-m .dchg-ms.dv .dchg-amt{min-width:88px; margin-left:4px;}
+    }
     .dchg-m .dchg-mavg{flex:0 0 auto; text-align:right; font-size:11.5px; color:var(--muted); font-weight:600; font-variant-numeric:tabular-nums; margin-right:10px;}
     .dchg-m .dchg-mavg span{display:inline-block; min-width:84px; text-align:right; color:var(--txt); font-weight:700;}
     .dchg-m .dchg-ma{flex:0 0 auto; text-align:right; font-weight:700; font-size:12.5px; font-variant-numeric:tabular-nums;}
@@ -924,7 +936,7 @@
         var g=_divChgGroups[mk];
         return '<div class="dchg-m" onclick="toggleDivChg('+gi+')">'
           + '<div class="dchg-mn">'+g.month+'월</div>'
-          + '<div class="dchg-ms"><span class="dchg-cnt">'+g.items.length+'건</span><span class="dchg-amt '+cls(g.sum)+'">'+sign(g.sum)+won(Math.abs(g.sum))+'</span></div>'
+          + '<div class="dchg-ms dv"><span class="dchg-cnt">'+g.items.length+'건</span><span class="dchg-amt '+cls(g.sum)+'">'+sign(g.sum)+won(Math.abs(g.sum))+'</span></div>'
           + '<div class="dchg-mavg">월평균 <span>'+won(g.after/12)+'원</span></div>'
           + '<div class="dchg-ma">연배당 <span class="'+cls(g.sum)+'">'+won(g.after)+'</span></div></div>'
           + '<div class="stk-sells" id="divChg-'+gi+'" style="display:none;"></div>';
