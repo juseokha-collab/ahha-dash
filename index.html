@@ -309,6 +309,8 @@
     .sumcard{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px;}
     .sumcard .l{font-size:11px; color:var(--muted);}
     .sumcard .v{font-size:14px; font-weight:800; margin-top:8px; line-height:1.4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums;}
+    .sumcard .dvac{display:flex; justify-content:space-between; align-items:baseline; gap:8px; font-size:12.5px; line-height:1.45;}   /* Div 구좌별 배당 3줄 */
+    .sumcard .dvac span{color:var(--muted); font-weight:600; font-size:11px;} .sumcard .dvac b{font-weight:700;}
     .sumcard .twocol{display:flex; gap:8px;}
     .sumcard .twocol .tc{flex:1 1 0; min-width:0;}
     .acct2{display:flex; justify-content:space-between; gap:8px; font-size:14px; line-height:1.4; white-space:nowrap;}
@@ -985,7 +987,7 @@
       _divChgOpen=gi; el.innerHTML=divChgDetail(_divChgOrder[gi]); el.style.display='block';
     }
     // 배당 성장률 (올해 실적 추세 기준 — 2025 데이터 없어 전년비는 미지원)
-    function renderDivGrowth(miraeM, restM, ci){
+    function renderDivGrowth(miraeM, restM, ci, total, recv){
       var el=document.getElementById('divGrowth'); if(!el) return;
       var mTot=[]; for(var m=0;m<12;m++) mTot[m]=(miraeM[m]||0)+(restM[m]||0);
       function avg(a,b){ var s=0,n=0; for(var i=a;i<=b;i++){ s+=mTot[i]||0; n++; } return n?s/n:0; }
@@ -993,8 +995,6 @@
       var mom=(prev>0)?((cur-prev)/prev*100):null;                      // 전월비
       var l3=(ci>=2)?avg(ci-2,ci):null, p3=(ci>=5)?avg(ci-5,ci-3):null; // 최근3개월 vs 직전3개월
       var g3=(l3!=null&&p3!=null&&p3>0)?((l3-p3)/p3*100):null;
-      var realized=0; for(var i=0;i<=ci;i++) realized+=(mTot[i]||0);
-      var annual=realized/(ci+1)*12;                                    // 연 환산 예상
       function tag(v){ return (v==null)?'<span style="color:var(--muted)">–</span>'
         :'<span class="'+cls(v)+'">'+(v>0?'▲':(v<0?'▼':''))+Math.abs(v).toFixed(1)+'%</span>'; }
       el.innerHTML='<div class="card" style="margin-bottom:14px;">'
@@ -1002,7 +1002,7 @@
         + '<div class="dgrow">'
         +   '<div class="pc"><div class="pl">최근 3개월 평균</div><div class="pb">'+(l3!=null?won(Math.round(l3)):'-')+'</div><div class="ps">'+tag(g3)+' vs 직전 3개월</div></div>'
         +   '<div class="pc"><div class="pl">'+MONTHS[ci]+'</div><div class="pb">'+won(cur)+'</div><div class="ps">'+tag(mom)+' 전월比</div></div>'
-        +   '<div class="pc"><div class="pl">연 환산 예상</div><div class="pb">'+won(Math.round(annual))+'</div><div class="ps">누적 ÷ '+(ci+1)+'개월 × 12</div></div>'
+        +   '<div class="pc"><div class="pl">연 환산 배당</div><div class="pb">'+won(total||0)+'</div><div class="ps">'+(ci+1)+'월까지 '+won(recv||0)+' 수령</div></div>'
         + '</div></div>';
     }
     function divByName(rows){
@@ -1030,12 +1030,17 @@
       var top = byName[0];
       var ciDiv = currentMonthIdx();
       var recvToDate = 0; rows.forEach(function(r){ for(var m=0;m<=ciDiv;m++) recvToDate+=(r.months[m]||0); });
-      renderDivGrowth(miraeM, restM, ciDiv);
+      renderDivGrowth(miraeM, restM, ciDiv, total, recvToDate);
       document.getElementById('divSum').innerHTML =
-        sumCard('올해 배당(예상 포함)', won(total)+'<div class="subv">'+(ciDiv+1)+'월까지 '+won(recvToDate)+' 수령</div>')
-        + sumCard('월 평균', won(total/12))
+        sumCard('월 평균', won(total/12))
         + sumCard('배당 종목', byName.length+'개')
-        + sumCard('최다 배당', top ? top.name : '-');
+        + sumCard('최다 배당', top ? top.name : '-')
+        + (function(){   // 구좌별 올해 배당: 삼성종합(종합소득세 대상) / 기타삼성(ISA·연금 등) / 미래에셋
+            var a={ jh:0, etc:0, mr:0 };
+            rows.forEach(function(r){ a[/미래에셋/.test(r.account)?'mr':(/삼성종합/.test(r.account)?'jh':'etc')]+=(r.total||0); });
+            function ln(n,v,t){ return '<div class="dvac"'+(t?' title="'+t+'"':'')+'><span>'+n+'</span><b>'+won(v)+'</b></div>'; }
+            return sumCard('구좌별 배당', ln('삼성종합',a.jh,'종합소득세 대상 계좌')+ln('기타삼성',a.etc,'ISA·DC·IRP·연금저축')+ln('미래에셋',a.mr,''));
+          })();
       // 이번 달 배당 내역 (우측 상단)
       var mi = currentMonthIdx(), box = document.getElementById('divNowBox');
       if(box){ box.innerHTML =
