@@ -736,6 +736,11 @@
     .cf-kv.s{border-top:1px solid var(--line); margin-top:3px; padding-top:7px;} .cf-kv.s span{color:var(--txt); font-weight:700;} .cf-kv.s b{font-weight:800;}
     .cf-two{display:grid; grid-template-columns:1fr 1fr; gap:0 26px;}
     #cfDet .cf-kv span, #cfTable .cf-kv span{color:var(--txt);}   /* 수입·지출 내역 항목명: 흐린 회색 → 흰색 */
+    .cf-it{cursor:pointer; border-radius:4px;} .cf-it:hover{background:rgba(255,255,255,.04);}
+    .cf-it span::after{content:' ▸'; color:var(--muted); font-size:10px;} .cf-it.on span::after{content:' ▾';}
+    .cf-why{margin:0 0 6px 8px; padding:4px 0 4px 10px; border-left:2px solid var(--line); font-size:11.5px; color:var(--muted);}
+    .cf-why > div{display:flex; justify-content:space-between; gap:10px; padding:2px 0;} .cf-why b{font-weight:500; color:var(--txt); white-space:nowrap;}
+    .cf-why em{font-style:normal; color:#c8a96b;}
     #cfMsg2:empty{display:none;}   /* 안내문 없을 때 빈 줄 제거 */
     .cf-sa > div{display:flex; flex-direction:column;} .cf-sa .cf-kv.s{margin-top:auto;}   /* 금융·연금자산 합계를 같은 줄에 */
     .cf-tot{font-size:14px; font-weight:800; margin-left:6px; white-space:nowrap;}
@@ -748,7 +753,7 @@
     .cf-tb tr.d td{white-space:normal; background:var(--card2); padding:8px 12px;}
     .cf-cards{grid-template-columns:repeat(3,minmax(0,1fr));} .cf-cards .sumcard .v{font-size:19px; margin-top:4px;}
     .cf-open, .cf-close{display:none;}
-    body.privacy .cf-tb td:not(:first-child), body.privacy .cf-kv b, body.privacy #cfDet b, body.privacy .cf-tot, body.privacy .cf-f input[type=number]{filter:blur(7px);}
+    body.privacy .cf-tb td:not(:first-child), body.privacy .cf-kv b, body.privacy .cf-why b,body.privacy #cfDet b, body.privacy .cf-tot, body.privacy .cf-f input[type=number]{filter:blur(7px);}
     @media(max-width:560px){
       .tabs{gap:5px;} .tab{padding:9px 0; flex:1 1 auto; font-size:13px; text-align:center;}
       .cf-grid{display:block;}
@@ -1462,7 +1467,7 @@
         var exp={ live:p.live*12*f*(ret?p.ratio/100:1)*k, rm:y<=p.rmEnd?p.rm*12*f*k:0, hi:ret?p.hi*12*f*k:0, np:(ret&&age<=p.npAge)?p.np*12*f:0 };
         var I=0,E=0,q; for(q in inc) I+=inc[q]; for(q in exp) E+=exp[q];
         F=(F>0?F*(1+r*f):F)+I-E; G=gg-w;
-        out.rows.push({ y:y, age:age, f:f, inc:inc, exp:exp, I:I, E:E, net:I-E, F:F, G:G, dep:F<0 });
+        out.rows.push({ y:y, age:age, f:f, k:k, gg:gg, inc:inc, exp:exp, I:I, E:E, net:I-E, F:F, G:G, dep:F<0 });
         if(F<0){ out.dep=y; break; }
       }
       return out;
@@ -1538,9 +1543,53 @@
         + '<div class="cf-two cf-sa"><div>'+grp('F')+cfField(cfGet('loan'))+'<div class="cf-kv s"><span>금융자산</span><b id="cfF0"></b></div></div>'
         + '<div>'+grp('G')+'<div class="cf-kv s"><span>연금자산</span><b id="cfG0"></b></div></div></div><div class="cf-msg" id="cfMsg2"></div>';
     }
+    // 항목 산정 근거: [설명, 금액] 줄 목록. 가정값(cfP)·실적(cfD.act)으로 화면에서 만든다(개인 수치는 서버에서만 옴)
+    var cfWhyOn={};
+    function cfMo(n){ return (Math.round(n*10)/10)+'개월'; }
+    function cfWhy(key, r){
+      var p=cfP, N=cfD.names, a=cfD.act, L=[], m=12*(r.f||1), v=(r.inc[key]!=null?r.inc[key]:r.exp[key]);
+      var kTxt=r.k&&Math.abs(r.k-1)>1e-9 ? '물가 ×'+r.k.toFixed(3)+' ('+p.baseY+'년 대비 '+(r.y-p.baseY)+'년 · 연 '+p.i+'%)' : '물가 반영 없음 ('+p.baseY+'년 금액 기준)';
+      function ln(t,n){ L.push([t, n==null?'':(n<0?'−':'')+cfMan(Math.abs(n))]); }
+      function ref(ks){   // 지난해 실적 월평균의 세부 구성
+        if(!a || r.act) return; var s=0, parts=ks.filter(function(q){ return (a.inc[q]||a.exp[q]); });
+        if(!parts.length) return;
+        L.push(['<em>참고 · '+a.y+'년 실적 월평균</em>','']);
+        parts.forEach(function(q){ var x=a.inc[q]!=null?a.inc[q]:a.exp[q]; s+=x; ln('· '+cfEsc(N[q]||q), x); });
+        if(parts.length>1) ln('· 합계 (월)', s);
+      }
+      if(r.act){   // 실적 연도: 월평균 × 12
+        var mv=(a.inc[key]!=null?a.inc[key]:a.exp[key]);
+        ln('월평균', mv); ln('× 12개월', v);
+        return L;
+      }
+      if(r.f<1) L.push(['<em>'+r.y+'년은 남은 '+cfMo(m)+'만 계산</em>','']);
+      switch(key){
+        case 'pay':  ln('연 실수령 (가정)', p.pay); if(r.f<1) ln('× '+cfMo(m)+' / 12', v); ln('퇴직 전 해까지 ('+(p.ret-1)+'년)', null); ref(['pay','oth']); break;
+        case 'one':  if(p.sev) ln('희망퇴직 위로금 (세후)', p.sev); if(p.ue) ln('실업급여 총액', p.ue); ln('퇴직 첫 해('+p.ret+'년) 한 번', null); break;
+        case 'rent': ln('월 임대소득', p.rent); ln('× '+cfMo(m), v); ln('물가 반영 없음 (고정 임대료)', null); ref(['rent']); break;
+        case 'nps':  var nm=r.y===p.npsY?Math.min(p.npsM,m):m; ln('월 수령액 ('+p.baseY+'년 가치)', p.nps); ln('× '+cfMo(nm)+(r.y===p.npsY?' (개시 첫 해)':''), p.nps*nm); ln('× '+kTxt, v); break;
+        case 'aia':  ln('일시 수령 ('+p.aiaY+'년)', p.aia); break;
+        case 'wd':   var w=v/(1-p.t/100); ln('연 인출 가정'+(r.f<1?' × '+cfMo(m)+' / 12':''), p.w*(r.f||1));
+                     if(w < p.w*(r.f||1)-0.5) ln('잔액 한도로 줄어듦 (연초 잔액·수익 '+cfMan(r.gg)+')', w);
+                     ln('− 연금소득세 '+p.t+'%', -(w-v)); ln('= 세후 인출액', v); break;
+        case 'live': ln('월 생활비 (가정)', p.live); ln('× '+cfMo(m), p.live*m);
+                     if(r.y>=p.ret && p.ratio!==100) ln('× 퇴직 후 비율 '+p.ratio+'%', p.live*m*p.ratio/100);
+                     ln('× '+kTxt, v); ref(['card','etc']); break;
+        case 'rm':   ln('월 송금액 (가정)', p.rm); ln('× '+cfMo(m), p.rm*m); ln('× '+kTxt, v); ln(p.rmEnd+'년까지', null); ref(['rm']); break;
+        case 'hi':   ln('월 건강보험 (지역가입)', p.hi); ln('× '+cfMo(m), p.hi*m); ln('× '+kTxt, v); ln('퇴직 후부터', null); break;
+        case 'np':   ln('월 납부액', p.np); ln('× '+cfMo(m), v); ln('퇴직 후 '+p.npAge+'세까지 · 물가 반영 없음', null); break;
+      }
+      return L;
+    }
+    function cfWhyTog(e, key){ e.stopPropagation(); cfWhyOn[key]=!cfWhyOn[key]; cfDrawDet(); cfDrawTable(); }
     function cfDetail(r){
       var N=cfD.names;
-      function col(o,t,s){ return '<div>'+Object.keys(o).filter(function(k){return o[k]>0.5;}).map(function(k){ return '<div class="cf-kv"><span>'+cfEsc(N[k]||k)+'</span><b>'+cfMan(o[k])+'</b></div>'; }).join('')
+      function row(o,k){
+        var on=cfWhyOn[k], L=on?cfWhy(k,r):[];
+        return '<div class="cf-kv cf-it'+(on?' on':'')+'" onclick="cfWhyTog(event,\''+k+'\')"><span>'+cfEsc(N[k]||k)+'</span><b>'+cfMan(o[k])+'</b></div>'
+          + (L.length?'<div class="cf-why">'+L.map(function(x){ return '<div><span>'+x[0]+'</span><b>'+x[1]+'</b></div>'; }).join('')+'</div>':'');
+      }
+      function col(o,t,s){ return '<div>'+Object.keys(o).filter(function(k){return o[k]>0.5;}).map(function(k){ return row(o,k); }).join('')
         + '<div class="cf-kv s"><span>'+t+'</span><b>'+cfMan(s)+'</b></div></div>'; }
       return '<div class="cf-two">'+col(r.inc,'수입',r.I)+col(r.exp,'지출',r.E)+'</div>';
     }
