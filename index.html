@@ -734,6 +734,8 @@
     .cf-kv{display:flex; justify-content:space-between; gap:10px; font-size:12.5px; padding:5px 0;} .cf-kv span{color:var(--muted);} .cf-kv b{font-weight:600;}
     .cf-kv.s{border-top:1px solid var(--line); margin-top:3px; padding-top:7px;} .cf-kv.s span{color:var(--txt); font-weight:700;} .cf-kv.s b{font-weight:800;}
     .cf-two{display:grid; grid-template-columns:1fr 1fr; gap:0 26px;}
+    .cf-sa > div{display:flex; flex-direction:column;} .cf-sa .cf-kv.s{margin-top:auto;}   /* 금융·연금자산 합계를 같은 줄에 */
+    .cf-tot{font-size:14px; font-weight:800; margin-left:6px; white-space:nowrap;}
     .cf-lg{display:flex; gap:12px; font-size:11px; color:var(--muted); font-weight:500;} .cf-lg i{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:4px;}
     .cf-tb{width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums;}
     .cf-tb th{font-size:11px; color:var(--muted); font-weight:600; text-align:right; padding:6px 4px; border-bottom:1px solid var(--line);}
@@ -743,7 +745,7 @@
     .cf-tb tr.d td{white-space:normal; background:var(--card2); padding:8px 12px;}
     .cf-cards{grid-template-columns:repeat(3,minmax(0,1fr));} .cf-cards .sumcard .v{font-size:19px; margin-top:4px;}
     .cf-open, .cf-close{display:none;}
-    body.privacy .cf-tb td:not(:first-child), body.privacy .cf-kv b, body.privacy #cfDet b, body.privacy .cf-f input[type=number]{filter:blur(7px);}
+    body.privacy .cf-tb td:not(:first-child), body.privacy .cf-kv b, body.privacy #cfDet b, body.privacy .cf-tot, body.privacy .cf-f input[type=number]{filter:blur(7px);}
     @media(max-width:560px){
       .tabs{gap:5px;} .tab{padding:9px 0; flex:1 1 auto; font-size:13px; text-align:center;}
       .cf-grid{display:block;}
@@ -757,6 +759,7 @@
       .cf-in .cf-st{display:block;} .cf-in input[type=range]{display:none;} .cf-f input[type=number]{font-size:16px; width:76px; padding:7px;}
       .cf-adv, .cf-two{grid-template-columns:1fr;}
       .cf-tb .pc{display:none;}
+      .cf-tot{display:block; margin:3px 0 0;} #cfStartBox .seg{flex:0 0 auto;} #cfStartBox .seg button{white-space:nowrap; padding:6px 9px; font-size:12px;}
       #view-cash{padding-bottom:64px;}
     }
     @media(min-width:561px){ .cf-live{display:none;} }
@@ -1526,9 +1529,9 @@
     function cfStartBox(){
       var st=cfStart(), fx=!!cfD.fix, el=document.getElementById('cfStartBox'); if(!el) return;
       function grp(g){ return st.items.filter(function(x){return x.g===g;}).map(function(x){ return '<div class="cf-kv"><span>'+cfEsc(x.name)+'</span><b>'+cfMan(x.v)+'</b></div>'; }).join(''); }
-      el.innerHTML='<div class="cf-h"><span>시작 자산 <small>'+(fx?st.date+' 고정':'실시간 평가액')+'</small></span>'
+      el.innerHTML='<div class="cf-h"><span>시작 자산 <small>'+(fx?st.date+' 고정':'실시간 평가액')+'</small> <b class="cf-tot" id="cfT0"></b></span>'
         + '<div class="seg"><button class="'+(fx?'':'on')+'" onclick="cfFix(false)">실시간</button><button class="'+(fx?'on':'')+'" onclick="cfFix(true)">기준일 고정</button></div></div>'
-        + '<div class="cf-two"><div>'+grp('F')+cfField(cfGet('loan'))+'<div class="cf-kv s"><span>금융자산</span><b id="cfF0"></b></div></div>'
+        + '<div class="cf-two cf-sa"><div>'+grp('F')+cfField(cfGet('loan'))+'<div class="cf-kv s"><span>금융자산</span><b id="cfF0"></b></div></div>'
         + '<div>'+grp('G')+'<div class="cf-kv s"><span>연금자산</span><b id="cfG0"></b></div></div></div><div class="cf-msg" id="cfMsg2"></div>';
     }
     function cfDetail(r){
@@ -1553,7 +1556,7 @@
         + '<div class="sumcard"><div class="l">퇴직 첫 해 순현금흐름</div><div class="v">'+s1+'</div><div class="subv">'+s2+'</div></div>'
         + '<div class="sumcard"><div class="l">총자산 2035년 말</div><div class="v">'+tot(2035)+'</div><div class="subv">2045년 말 '+tot(2045)+'</div></div>';
       document.getElementById('cfLive').innerHTML='고갈 '+depT(R.dep)+'<small style="display:block;">퇴직 첫 해 '+s1+cmp+'</small>';
-      document.getElementById('cfF0').textContent=cfMan(R.F0); document.getElementById('cfG0').textContent=cfMan(R.G0);
+      document.getElementById('cfF0').textContent=cfMan(R.F0); document.getElementById('cfG0').textContent=cfMan(R.G0); document.getElementById('cfT0').textContent='총 '+cfMan(R.F0+R.G0);
       cfMsg(dirty?'저장하지 않은 변경이 있습니다.':''); cfBtns();
       cfDrawDet(); cfDrawTable(); cfCharts();
     }
