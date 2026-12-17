@@ -713,6 +713,7 @@
     .cf-in{position:sticky; top:118px; margin-bottom:14px;}
     .cf-h{display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:14px; font-weight:700; margin-bottom:10px;}
     .cf-h small{font-size:11px; font-weight:500; color:var(--muted);}
+    .cf-ch{margin:0 0 15px;}   /* 오른쪽 '연말 총자산' 제목과 윗줄 맞춤, 첫 항목과의 간격 11→22px */
     .cf-f{padding:7px 0;}
     .cf-f .t{display:flex; justify-content:space-between; align-items:center; gap:8px;}
     .cf-f .n{font-size:12.5px; line-height:1.3;} .cf-f .n small{display:block; font-size:10.5px; color:var(--muted);}
@@ -759,6 +760,7 @@
       .cf-close{display:block; background:var(--card2); border:1px solid var(--line); color:var(--txt); border-radius:9px; padding:7px 14px; font-size:13px; font-weight:700;}
       .cf-in .cf-st{display:block;} .cf-in input[type=range]{display:none;} .cf-f input[type=number]{font-size:16px; width:76px; padding:7px;}
       .cf-adv, .cf-two{grid-template-columns:1fr;}
+      .cf-ch{margin-top:10px;}
       .cf-tb .pc{display:none;}
       .cf-tot{display:block; margin:3px 0 0;} #cfStartBox .seg{flex:0 0 auto;} #cfStartBox .seg button{white-space:nowrap; padding:6px 9px; font-size:12px;}
       #view-cash{padding-bottom:64px;}
@@ -1510,14 +1512,14 @@
         '<div class="sumrow cf-cards" id="cfCards"></div>'
         + '<div class="cf-grid"><div class="card cf-in" id="cfIn">'
         +   '<div class="cf-live"><div class="cf-h" style="margin:0;"><span id="cfLive"></span><button class="cf-close" onclick="cfPanel(false)">닫기</button></div></div>'
-        +   '<div class="cf-h" style="margin:10px 0 4px;"><span>핵심 변수</span></div>'
+        +   '<div class="cf-h cf-ch"><span>핵심 변수</span></div>'
         +   core.map(cfField).join('')
         +   '<div class="cf-btns"><button class="btn-reset" id="cfResetB" onclick="cfReset()">되돌리기</button><button class="btn-save" id="cfSaveB" onclick="cfSave()">저장</button></div>'
         +   '<div class="cf-msg" id="cfMsg" role="status"></div>'
         + '</div><div class="cf-res">'
         +   '<div class="card"><div class="cf-h"><span>연말 총자산</span><span class="cf-lg"><span><i style="background:#c8a96b"></i>금융자산</span><span><i style="background:#93ad94"></i>연금자산</span></span></div>'
         +     '<div class="chart-wrap" style="height:250px;"><canvas id="cfAsset"></canvas></div></div>'
-        +   '<div class="card"><div class="cf-h"><span>연도별 순현금흐름</span><small>막대를 누르면 내역</small></div>'
+        +   '<div class="card"><div class="cf-h"><span>연도별 순현금흐름</span><small>'+(cfD.act?'회색 = 실적 · ':'')+'막대를 누르면 내역</small></div>'
         +     '<div class="chart-wrap" style="height:170px;"><canvas id="cfNet"></canvas></div><div id="cfDet" style="margin-top:10px;"></div></div>'
         + '</div></div>'
         + '<div class="card" id="cfStartBox"></div>'
@@ -1545,7 +1547,7 @@
     function drawCash(){
       if(!cfD || !document.getElementById('cfCards')) return;
       var p=cfP, R=cfRes=cfSim(p, cfStart()), rows=R.rows, base=cfSim(cfSaved, cfStart()), dirty=cfDirty();
-      if(cfSel>=rows.length) cfSel=rows.length-1;
+      if(!cfRowAt(cfSel)) cfSel=rows.length?rows[0].y:0;
       function at(y){ return rows.filter(function(r){return r.y===y;})[0]; }
       function depT(d){ return d?d+'년':p.end+'년까지 유지'; }
       var cmp = dirty ? ' · 저장값 '+depT(base.dep) : '';
@@ -1561,7 +1563,15 @@
       cfMsg(dirty?'저장하지 않은 변경이 있습니다.':''); cfBtns();
       cfDrawDet(); cfDrawTable(); cfCharts();
     }
-    function cfDrawDet(){ var r=cfRes.rows[cfSel]; document.getElementById('cfDet').innerHTML = r ? '<div class="cf-h" style="margin-bottom:4px;font-size:13px;"><span>'+r.y+'년 ('+r.age+'세)</span><b>'+cfNetTxt(r.net)+'</b></div>'+cfDetail(r) : ''; }
+    // 지난해 실적(월평균×12) — 순현금흐름 그래프에만 앞에 붙임, 계산에는 쓰지 않음
+    function cfAct(){
+      var a=cfD.act; if(!a || !cfRes.rows.length || a.y>=cfRes.rows[0].y) return null;
+      var r={ y:a.y, age:a.y-cfP.birth, inc:{}, exp:{}, I:0, E:0, act:a.note||'실적' }, k;
+      for(k in a.inc){ r.inc[k]=a.inc[k]*12; r.I+=r.inc[k]; } for(k in a.exp){ r.exp[k]=a.exp[k]*12; r.E+=r.exp[k]; }
+      r.net=r.I-r.E; return r;
+    }
+    function cfRowAt(y){ var a=cfAct(); if(a && a.y===y) return a; return cfRes.rows.filter(function(r){ return r.y===y; })[0]; }
+    function cfDrawDet(){ var r=cfRowAt(cfSel); document.getElementById('cfDet').innerHTML = r ? '<div class="cf-h" style="margin-bottom:4px;font-size:13px;"><span>'+r.y+'년 ('+r.age+'세)'+(r.act?' <small>'+cfEsc(r.act)+'</small>':'')+'</span><b>'+cfNetTxt(r.net)+'</b></div>'+cfDetail(r) : ''; }
     function cfTog(y){ cfOpenY[y]=!cfOpenY[y]; cfDrawTable(); }
     function cfDrawTable(){
       document.getElementById('cfTable').innerHTML='<table class="cf-tb"><thead><tr><th>연도</th><th class="pc">수입</th><th class="pc">지출</th><th>순현금흐름</th><th class="pc">금융자산</th><th class="pc">연금자산</th><th>총자산</th></tr></thead><tbody>'
@@ -1585,16 +1595,17 @@
       if(!window.Chart) return;
       var p=cfP, R=cfRes, rows=R.rows, N=cfD.names, y0=rows.length?rows[0].y:p.end, L=[], i; for(i=y0;i<=p.end;i++) L.push(i);
       function ser(fn){ return L.map(function(y,j){ return rows[j]?fn(rows[j]):null; }); }
-      var fa=ser(function(r){return Math.max(0,r.F);}), ga=ser(function(r){return r.G;}), na=ser(function(r){return r.net;});
+      var fa=ser(function(r){return Math.max(0,r.F);}), ga=ser(function(r){return r.G;}), act=cfAct(), NL=[]; for(i=act?act.y:y0;i<=p.end;i++) NL.push(i);
+      var na=NL.map(function(y){ var r=cfRowAt(y); return r?r.net:null; });
       var ev=[{y:p.ret,t:N.evRet},{y:p.rmEnd,t:N.evRm},{y:p.aiaY,t:N.evAia},{y:p.npsY,t:N.evNps}].filter(function(e){ return !R.dep||e.y<=R.dep; });
       if(R.dep) ev.push({y:R.dep,t:'고갈',c:'#ff8f8f'});
       ev.sort(function(a,b){return a.y-b.y;});
-      var barCol=function(c){ var v=na[c.dataIndex], on=c.dataIndex===cfSel; return v<0?(on?'#4d94ff':'rgba(77,148,255,.5)'):(on?'#ff5b5b':'rgba(255,91,91,.5)'); };
+      var barCol=function(c){ var v=na[c.dataIndex], y=NL[c.dataIndex], on=y===cfSel; if(act&&y===act.y) return on?'#c5ccda':'rgba(197,204,218,.5)'; return v<0?(on?'#4d94ff':'rgba(77,148,255,.5)'):(on?'#ff5b5b':'rgba(255,91,91,.5)'); };
       var tick={ color:'#8a94a8', font:{size:10} }, grid={ color:'rgba(255,255,255,.06)' };
       var c1=document.getElementById('cfAsset'), c2=document.getElementById('cfNet');
       if(cfC1 && cfC1.canvas===c1){
         cfC1.data.labels=L; cfC1.data.datasets[0].data=ga; cfC1.data.datasets[1].data=fa; cfC1.$ev=ev; cfC1.update('none');
-        cfC2.data.labels=L; cfC2.data.datasets[0].data=na; cfC2.data.datasets[0].backgroundColor=barCol; cfC2.update('none'); return;
+        cfC2.data.labels=NL; cfC2.data.datasets[0].data=na; cfC2.data.datasets[0].backgroundColor=barCol; cfC2.update('none'); return;
       }
       if(cfC1) cfC1.destroy(); if(cfC2) cfC2.destroy();
       cfC1=new Chart(c1.getContext('2d'), { type:'bar', plugins:[cfEvPlugin],
@@ -1604,10 +1615,10 @@
             label:function(c){ return c.dataset.label+' '+cfEok(c.parsed.y); }, footer:function(t){ var s=0; t.forEach(function(x){s+=x.parsed.y||0;}); return '총자산 '+cfEok(s); } } } },
           scales:{ x:{ stacked:true, grid:{display:false}, ticks:Object.assign({maxRotation:0, autoSkip:true, autoSkipPadding:10},tick) }, y:{ stacked:true, beginAtZero:true, grid:grid, ticks:Object.assign({callback:function(v){return (v/10000)+'억';}},tick) } } } });
       cfC1.$ev=ev; cfC1.update('none');
-      cfC2=new Chart(c2.getContext('2d'), { type:'bar', data:{ labels:L, datasets:[{ data:na, backgroundColor:barCol, borderRadius:2 }] },
+      cfC2=new Chart(c2.getContext('2d'), { type:'bar', data:{ labels:NL, datasets:[{ data:na, backgroundColor:barCol, borderRadius:2 }] },
         options:{ responsive:true, maintainAspectRatio:false, animation:false, interaction:{mode:'index',intersect:false},
-          onClick:function(e,els){ if(els.length && cfRes.rows[els[0].index]){ cfSel=els[0].index; cfDrawDet(); cfC2.update('none'); } },
-          plugins:{ legend:{display:false}, tooltip:{ displayColors:false, callbacks:{ title:function(t){return t[0].label+'년';}, label:function(c){ return (c.parsed.y<0?'−':'+')+cfMan(Math.abs(c.parsed.y)); } } } },
+          onClick:function(e,els){ var y=els.length?cfC2.data.labels[els[0].index]:0; if(y && cfRowAt(y)){ cfSel=y; cfDrawDet(); cfC2.update('none'); } },
+          plugins:{ legend:{display:false}, tooltip:{ displayColors:false, callbacks:{ title:function(t){ var r=cfRowAt(+t[0].label); return t[0].label+'년'+(r&&r.act?' 실적':''); }, label:function(c){ return (c.parsed.y<0?'−':'+')+cfMan(Math.abs(c.parsed.y)); } } } },
           scales:{ x:{ grid:{display:false}, ticks:Object.assign({maxRotation:0, autoSkip:true, autoSkipPadding:10},tick) }, y:{ grid:grid, ticks:Object.assign({maxTicksLimit:5, callback:function(v){return won(v)+'만';}},tick) } } } });
     }
 
