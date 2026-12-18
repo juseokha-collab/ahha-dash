@@ -749,6 +749,7 @@
     .cf-tb th{font-size:11px; color:var(--muted); font-weight:600; text-align:right; padding:6px 4px; border-bottom:1px solid var(--line);}
     .cf-tb td{text-align:right; padding:8px 4px; border-bottom:1px solid var(--line); white-space:nowrap;}
     .cf-tb th:first-child, .cf-tb td:first-child{text-align:left;} .cf-tb td small{color:var(--muted); font-size:10.5px;}
+    .cf-tb tr.act td{color:#c5ccda; background:rgba(197,204,218,.05);}   /* 지난해 실적 줄(그래프의 회색 막대와 같은 톤) */
     .cf-tb tr.r{cursor:pointer;} .cf-tb tr.r:hover td{background:rgba(255,255,255,.03);}
     .cf-tb tr.d td{white-space:normal; background:var(--card2); padding:8px 12px;}
     .cf-cards{grid-template-columns:repeat(3,minmax(0,1fr));} .cf-cards .sumcard .v{font-size:19px; margin-top:4px;}
@@ -1634,11 +1635,12 @@
     function cfTog(y){ cfOpenY[y]=!cfOpenY[y]; cfDrawTable(); }
     function cfDrawTable(){
       document.getElementById('cfTable').innerHTML='<table class="cf-tb"><thead><tr><th>연도</th><th class="pc">수입</th><th class="pc">지출</th><th>순현금흐름</th><th class="pc">금융자산</th><th class="pc">연금자산</th><th>총자산</th></tr></thead><tbody>'
-        + cfRes.rows.map(function(r){
-            return '<tr class="r" onclick="cfTog('+r.y+')"><td>'+r.y+' <small>'+r.age+'세</small></td><td class="pc">'+won(r.I)+'</td><td class="pc">'+won(r.E)+'</td><td>'+cfNetTxt(r.net)+'</td>'
+        + (function(){ var a=cfAct(); return a ? [Object.assign({}, a, { F:cfRes.F0, G:cfRes.G0 })] : []; })().concat(cfRes.rows).map(function(r){   // 맨 위 = 지난해 실적(자산은 시작 자산)
+            return '<tr class="r'+(r.act?' act':'')+'" onclick="cfTog('+r.y+')"><td>'+r.y+' <small>'+(r.act?'실적':r.age+'세')+'</small></td><td class="pc">'+won(r.I)+'</td><td class="pc">'+won(r.E)+'</td><td>'+cfNetTxt(r.net)+'</td>'
               + '<td class="pc">'+(r.dep?'고갈':won(r.F))+'</td><td class="pc">'+won(r.G)+'</td><td>'+(r.dep?'고갈':won(r.F+r.G))+'</td></tr>'
               + (cfOpenY[r.y]?'<tr class="d"><td colspan="7">'+cfDetail(r)+'</td></tr>':'');
           }).join('')+'</tbody></table>'
+        + (cfAct()?'<div class="cf-msg">'+cfAct().y+'년 실적 줄: 수입·지출 = '+cfEsc(cfAct().act)+' · 자산 = 시작 자산('+(cfD.fix?cfD.fix.date+' 고정':'현재 평가액')+')</div>':'')
         + (cfRes.dep?'<div class="cf-msg">금융자산이 마이너스가 되는 '+cfRes.dep+'년에서 계산을 끝냅니다.</div>':'');
     }
     // 세로 점선 + 이름(겹치지 않게 줄을 번갈아 배치)
