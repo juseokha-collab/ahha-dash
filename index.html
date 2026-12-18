@@ -1458,7 +1458,7 @@
     function cfSim(p, st){
       var F=-p.loan, G=0; st.items.forEach(function(x){ if(x.g==='G') G+=x.v; else F+=x.v; });
       var by=+st.date.slice(0,4), bm=+st.date.slice(5,7), y0=bm===12?by+1:by, f0=bm===12?1:(12-bm)/12;   // 12월 기준이면 다음 해부터, 아니면 올해 남은 달만큼
-      var out={rows:[], dep:null, F0:F, G0:G}, r=p.r/100, i=p.i/100;
+      var out={rows:[], dep:null, F0:F, G0:G}, r=p.r/100, i=p.cpi/100;
       for(var y=y0;y<=p.end;y++){
         var f=y===y0?f0:1, k=Math.pow(1+i, y-p.baseY), gg=G*(1+r*f), ret=y>=p.ret, age=y-p.birth;
         var w=y>=p.wS?Math.min(p.w*f, gg):0;
@@ -1529,7 +1529,7 @@
         +     '<div class="chart-wrap" style="height:170px;"><canvas id="cfNet"></canvas></div><div id="cfDet" style="margin-top:10px;"></div></div>'
         + '</div></div>'
         + '<div class="card" id="cfStartBox"></div>'
-        + '<details class="card cf-wide"><summary>세부 가정<small>연금 · 보험 · 세율 · 물가</small></summary><div class="cf-adv" style="margin-top:8px;">'+adv.map(cfField).join('')+'</div>'
+        + '<details class="card cf-wide"><summary>세부 가정<small>연금 · 보험 · 세율</small></summary><div class="cf-adv" style="margin-top:8px;">'+adv.map(cfField).join('')+'</div>'
         +   '<div class="cf-msg">바꾼 값은 \'핵심 변수\'의 저장 버튼으로 함께 저장됩니다.</div></details>'
         + '<div class="card"><div class="cf-h"><span>연도별 표</span><small>만원 · 누르면 내역</small></div><div id="cfTable"></div></div>'
         + '<button class="cf-open" id="cfOpen" onclick="cfPanel(true)">가정 변경</button>';
@@ -1548,7 +1548,7 @@
     function cfMo(n){ return (Math.round(n*10)/10)+'개월'; }
     function cfWhy(key, r){
       var p=cfP, N=cfD.names, a=cfD.act, L=[], m=12*(r.f||1), v=(r.inc[key]!=null?r.inc[key]:r.exp[key]);
-      var kTxt=r.k&&Math.abs(r.k-1)>1e-9 ? '물가 ×'+r.k.toFixed(3)+' ('+p.baseY+'년 대비 '+(r.y-p.baseY)+'년 · 연 '+p.i+'%)' : '물가 반영 없음 ('+p.baseY+'년 금액 기준)';
+      var kTxt=r.k&&Math.abs(r.k-1)>1e-9 ? '물가 ×'+r.k.toFixed(3)+' ('+p.baseY+'년 대비 '+(r.y-p.baseY)+'년 · 연 '+p.cpi+'%)' : '물가 반영 없음 ('+p.baseY+'년 금액 기준)';
       function ln(t,n){ L.push([t, n==null?'':(n<0?'−':'')+cfMan(Math.abs(n))]); }
       function ref(ks){   // 지난해 실적 월평균의 세부 구성
         if(!a || r.act) return; var s=0, parts=ks.filter(function(q){ return (a.inc[q]||a.exp[q]); });
