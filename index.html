@@ -1661,6 +1661,7 @@
       var na=NL.map(function(y){ var r=cfRowAt(y); return r?r.net:null; });
       var ev=[{y:p.ret,t:N.evRet},{y:p.rmEnd,t:N.evRm},{y:p.aiaY,t:N.evAia},{y:p.npsY,t:N.evNps}].filter(function(e){ return !R.dep||e.y<=R.dep; });
       if(R.dep) ev.push({y:R.dep,t:'고갈',c:'#ff8f8f'});
+      if(R.G0>=1){ var gz=rows.filter(function(r){ return r.G<1; })[0]; if(gz) ev.push({y:gz.y,t:'연금 소진',c:'#93ad94'}); }   // 연금자산이 처음 0이 되는 해(연금자산 막대 색)
       ev.sort(function(a,b){return a.y-b.y;});
       var barCol=function(c){ var v=na[c.dataIndex], y=NL[c.dataIndex], on=y===cfSel; if(act&&y===act.y) return on?'#c5ccda':'rgba(197,204,218,.5)'; return v<0?(on?'#ff5b5b':'rgba(255,91,91,.5)'):(on?'#4d94ff':'rgba(77,148,255,.5)'); };   // 마이너스 = 빨강
       var tick={ color:'#8a94a8', font:{size:10} }, grid={ color:'rgba(255,255,255,.06)' };
