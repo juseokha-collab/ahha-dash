@@ -1291,13 +1291,13 @@
       var b=document.getElementById('dcBar'), a=document.getElementById('dcAvg');
       if(b) b.classList.toggle('on', m==='bar'); if(a) a.classList.toggle('on', m==='avg');
       var ts=document.getElementById('divTrendSeg'); if(ts) ts.style.display=(m==='avg')?'':'none';   // 배당추이일 때만 거래반영/시트기준 토글
-      redrawDiv();
+      redrawDiv(); saveViewState();
     }
     function setDivTrendMode(m){
       divTrendMode=m;
       var a=document.getElementById('dtTrade'), b=document.getElementById('dtSheet');
       if(a) a.classList.toggle('on', m==='trade'); if(b) b.classList.toggle('on', m==='sheet');
-      drawDivAvgTrend();
+      drawDivAvgTrend(); saveViewState();
     }
     // 배당추이: 거래(매수+/매도−)가 연배당 추정에 준 변화를 일자별 계단식으로 → ÷12 월평균. 끝은 현재 연간추정÷12.
     function drawDivAvgTrend(){
@@ -2999,13 +2999,15 @@
     // 마지막 화면·선택 유지 — localStorage에 저장/복원 (앱을 껐다 켜도 복원, 데이터는 새로 로드)
     function saveViewState(){
       try{
-        var st = { v: currentView,
-          trend: { on:_grpTrendOn, per:_grpTrendPer, mode:_grpTrendMode },   // Stock 표 변동추이
-          coinLayout: coinLayout, divLayout: divLayout, swingP: _swingPeriod };
-        if(currentView==='stock'){
-          var a=document.getElementById('stAcct'), so=document.getElementById('stSort');
+        var st = {}; try{ st = JSON.parse(localStorage.getItem('viewState')||'{}')||{}; }catch(e){}   // 이전 값 위에 덮어씀 → 탭을 옮겨도 각 탭의 마지막 보기 유지
+        st.v = currentView;
+        st.trend = { on:_grpTrendOn, per:_grpTrendPer, mode:_grpTrendMode };   // Stock 표 변동추이
+        st.coinLayout = coinLayout; st.divLayout = divLayout; st.swingP = _swingPeriod;
+        st.divChart = divChartMode; st.divTrend = divTrendMode; st.dashPer = trendPeriod;
+        var a=document.getElementById('stAcct'), so=document.getElementById('stSort');
+        if(a && stockLoaded){   // Stock 화면이 만들어진 뒤에만 Stock 값 갱신(아니면 저장된 값 유지)
           st.sel = stockSel.slice();
-          st.acct = a ? a.value : 'all';
+          st.acct = a.value;
           st.sort = so ? so.value : 'value';
           st.layout = stockLayout;
         }
@@ -3020,10 +3022,11 @@
       if(st.coinLayout) coinLayout=st.coinLayout;
       if(st.divLayout) divLayout=st.divLayout;
       if(st.swingP) _pendingSwingP=st.swingP;
-      if(st.v!=='dashboard'){
-        if(st.v==='stock') pendingRestore = st;   // buildStockUI에서 적용
-        switchView(st.v);
-      }
+      if(st.divChart) divChartMode=st.divChart;
+      if(st.divTrend) divTrendMode=st.divTrend;
+      if(st.dashPer) trendPeriod=st.dashPer;
+      if(st.layout || st.acct) pendingRestore = st;   // Stock 화면을 처음 만들 때(buildStockUI) 적용 — 마지막 탭이 Stock이 아니어도
+      if(st.v!=='dashboard') switchView(st.v);
       restoreScroll(st.v);   // 탭 전환 후: 데이터가 그려져 페이지가 길어지면 마지막 스크롤 위치로
     }
 
@@ -3089,7 +3092,6 @@
         + '<div id="stockList"></div>';
       document.getElementById('stockApp').innerHTML = html;
       buildStPickPanel();
-      if(pendingStAcct){ var psel=document.getElementById('stAcct'); if(psel) psel.value=pendingStAcct; stockSel=[]; buildStPickPanel(); pendingStAcct=null; }
       if(pendingRestore){
         var pr=pendingRestore; pendingRestore=null;
         var sa=document.getElementById('stAcct'); if(sa && pr.acct) sa.value=pr.acct;
@@ -3102,6 +3104,7 @@
         stockSel = Array.isArray(pr.sel) ? pr.sel.slice() : [];
         buildStPickPanel();
       }
+      if(pendingStAcct){ var psel=document.getElementById('stAcct'); if(psel) psel.value=pendingStAcct; stockSel=[]; buildStPickPanel(); pendingStAcct=null; }   // 대시보드에서 구좌 눌러 들어온 경우가 우선
       redrawStock();
     }
 
@@ -3186,6 +3189,7 @@
     }
 
     function redrawStock(){
+      setTimeout(saveViewState, 0);   // 보기·구좌·정렬·종목 선택이 바뀔 때마다 저장
       var list = curStocks();
       // 요약 헤더
       // 총평가·총수익·계좌합계는 항상 전체 기준, 종목 수만 현재 목록 기준
@@ -4176,11 +4180,11 @@
         + '<div class="card">'
         +   '<div style="display:flex; justify-content:flex-end; margin-bottom:8px;">'
         +     '<div class="seg" id="trendSeg">'
-        +       '<button id="tp_all" onclick="setTrendPeriod(\'all\')">전체</button>'
-        +       '<button id="tp_1y" class="on" onclick="setTrendPeriod(\'1y\')">1년</button>'
-        +       '<button id="tp_6m" onclick="setTrendPeriod(\'6m\')">6개월</button>'
-        +       '<button id="tp_3m" onclick="setTrendPeriod(\'3m\')">3개월</button>'
-        +       '<button id="tp_1m" onclick="setTrendPeriod(\'1m\')">1개월</button>'
+        +       '<button id="tp_all" class="'+(trendPeriod==='all'?'on':'')+'" onclick="setTrendPeriod(\'all\')">전체</button>'
+        +       '<button id="tp_1y" class="'+(trendPeriod==='1y'?'on':'')+'" onclick="setTrendPeriod(\'1y\')">1년</button>'
+        +       '<button id="tp_6m" class="'+(trendPeriod==='6m'?'on':'')+'" onclick="setTrendPeriod(\'6m\')">6개월</button>'
+        +       '<button id="tp_3m" class="'+(trendPeriod==='3m'?'on':'')+'" onclick="setTrendPeriod(\'3m\')">3개월</button>'
+        +       '<button id="tp_1m" class="'+(trendPeriod==='1m'?'on':'')+'" onclick="setTrendPeriod(\'1m\')">1개월</button>'
         +     '</div>'
         +   '</div>'
         +   '<div class="chart-wrap"><canvas id="trendChart"></canvas></div>'
@@ -4522,7 +4526,7 @@
         var b=document.getElementById('tp_'+k); if(b) b.classList.toggle('on', k===p);
       });
       drawTrend(filterTrend());
-      renderPeriodPnL();
+      renderPeriodPnL(); saveViewState();
     }
 
     // 계좌별 비중 트리맵 (칸 크기=자산비중, 색=전일등락 빨강↑/파랑↓)
