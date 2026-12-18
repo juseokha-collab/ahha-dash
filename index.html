@@ -740,7 +740,7 @@
     .cf-it span::after{content:' ▸'; color:var(--muted); font-size:10px;} .cf-it.on span::after{content:' ▾';}
     .cf-why{margin:0 0 6px 8px; padding:4px 0 4px 10px; border-left:2px solid var(--line); font-size:11.5px; color:var(--muted);}
     .cf-why > div{display:flex; justify-content:space-between; gap:10px; padding:2px 0;} .cf-why b{font-weight:500; color:var(--txt); white-space:nowrap;}
-    .cf-why em{font-style:normal; color:#c8a96b;}
+    .cf-why em{font-style:normal; color:#c8a96b;} .cf-why .s1{padding-left:8px;} .cf-why .s2{padding-left:20px; font-size:11px;} .cf-why .s2 b{color:var(--muted);}
     #cfMsg2:empty{display:none;}   /* 안내문 없을 때 빈 줄 제거 */
     .cf-sa > div{display:flex; flex-direction:column;} .cf-sa .cf-kv.s{margin-top:auto;}   /* 금융·연금자산 합계를 같은 줄에 */
     .cf-tot{font-size:14px; font-weight:800; margin-left:6px; white-space:nowrap;}
@@ -1549,17 +1549,26 @@
     function cfWhy(key, r){
       var p=cfP, N=cfD.names, a=cfD.act, L=[], m=12*(r.f||1), v=(r.inc[key]!=null?r.inc[key]:r.exp[key]);
       var kTxt=r.k&&Math.abs(r.k-1)>1e-9 ? '물가 ×'+r.k.toFixed(3)+' ('+p.baseY+'년 대비 '+(r.y-p.baseY)+'년 · 연 '+p.cpi+'%)' : '물가 반영 없음 ('+p.baseY+'년 금액 기준)';
-      function ln(t,n){ L.push([t, n==null?'':(n<0?'−':'')+cfMan(Math.abs(n))]); }
+      function fm(n){ var x=Math.abs(n); return (n<0?'−':'')+(x<10&&Math.round(x)!==x?x.toFixed(1)+'만':cfMan(x)); }
+      function ln(t,n,c){ L.push([t, n==null?'':fm(n), c||'']); }
+      function kln(){ if(r.k&&Math.abs(r.k-1)>1e-9) ln('× '+kTxt, v); else ln(kTxt, null); }
+      function sub(q, c){   // 통장 탭 세부: 항목별 월평균, 또는 달별 금액(합계 ÷ 개월 수)
+        var s=a&&a.sub&&a.sub[q]; if(!s||!s.L||!s.L.length) return false;
+        s.L.forEach(function(x){ ln('· '+cfEsc(x[0]), x[1], c); });
+        if(s.sum){ var t=0; s.L.forEach(function(x){ t+=x[1]; }); ln('합계 ('+(a.n||12)+'개월로 나눔)', t, c); }
+        return true;
+      }
       function ref(ks){   // 지난해 실적 월평균의 세부 구성
         if(!a || r.act) return; var s=0, parts=ks.filter(function(q){ return (a.inc[q]||a.exp[q]); });
         if(!parts.length) return;
-        L.push(['<em>참고 · '+a.y+'년 실적 월평균</em>','']);
-        parts.forEach(function(q){ var x=a.inc[q]!=null?a.inc[q]:a.exp[q]; s+=x; ln('· '+cfEsc(N[q]||q), x); });
-        if(parts.length>1) ln('· 합계 (월)', s);
+        L.push(['<em>참고 · '+a.y+'년 실적 월평균</em>','','']);
+        parts.forEach(function(q){ var x=a.inc[q]!=null?a.inc[q]:a.exp[q]; s+=x; ln(cfEsc(N[q]||q), x, 's1'); if(!(a.sub&&a.sub[q]&&a.sub[q].sum)) sub(q,'s2'); });
+        if(parts.length>1) ln('합계 (월)', s, 's1');
       }
-      if(r.act){   // 실적 연도: 월평균 × 12
+      if(r.act){   // 실적 연도: 세부 → 월평균 × 12
         var mv=(a.inc[key]!=null?a.inc[key]:a.exp[key]);
-        ln('월평균', mv); ln('× 12개월', v);
+        if(sub(key)) ln('= 월평균', mv); else ln('월평균', mv);
+        ln('× 12개월', v);
         return L;
       }
       if(r.f<1) L.push(['<em>'+r.y+'년은 남은 '+cfMo(m)+'만 계산</em>','']);
@@ -1567,16 +1576,16 @@
         case 'pay':  ln('연 실수령 (가정)', p.pay); if(r.f<1) ln('× '+cfMo(m)+' / 12', v); ln('퇴직 전 해까지 ('+(p.ret-1)+'년)', null); ref(['pay','oth']); break;
         case 'one':  if(p.sev) ln('희망퇴직 위로금 (세후)', p.sev); if(p.ue) ln('실업급여 총액', p.ue); ln('퇴직 첫 해('+p.ret+'년) 한 번', null); break;
         case 'rent': ln('월 임대소득', p.rent); ln('× '+cfMo(m), v); ln('물가 반영 없음 (고정 임대료)', null); ref(['rent']); break;
-        case 'nps':  var nm=r.y===p.npsY?Math.min(p.npsM,m):m; ln('월 수령액 ('+p.baseY+'년 가치)', p.nps); ln('× '+cfMo(nm)+(r.y===p.npsY?' (개시 첫 해)':''), p.nps*nm); ln('× '+kTxt, v); break;
+        case 'nps':  var nm=r.y===p.npsY?Math.min(p.npsM,m):m; ln('월 수령액 ('+p.baseY+'년 가치)', p.nps); ln('× '+cfMo(nm)+(r.y===p.npsY?' (개시 첫 해)':''), p.nps*nm); kln(); break;
         case 'aia':  ln('일시 수령 ('+p.aiaY+'년)', p.aia); break;
         case 'wd':   var w=v/(1-p.t/100); ln('연 인출 가정'+(r.f<1?' × '+cfMo(m)+' / 12':''), p.w*(r.f||1));
                      if(w < p.w*(r.f||1)-0.5) ln('잔액 한도로 줄어듦 (연초 잔액·수익 '+cfMan(r.gg)+')', w);
                      ln('− 연금소득세 '+p.t+'%', -(w-v)); ln('= 세후 인출액', v); break;
         case 'live': ln('월 생활비 (가정)', p.live); ln('× '+cfMo(m), p.live*m);
                      if(r.y>=p.ret && p.ratio!==100) ln('× 퇴직 후 비율 '+p.ratio+'%', p.live*m*p.ratio/100);
-                     ln('× '+kTxt, v); ref(['card','etc']); break;
-        case 'rm':   ln('월 송금액 (가정)', p.rm); ln('× '+cfMo(m), p.rm*m); ln('× '+kTxt, v); ln(p.rmEnd+'년까지', null); ref(['rm']); break;
-        case 'hi':   ln('월 건강보험 (지역가입)', p.hi); ln('× '+cfMo(m), p.hi*m); ln('× '+kTxt, v); ln('퇴직 후부터', null); break;
+                     kln(); ref(['card','etc']); break;
+        case 'rm':   ln('월 송금액 (가정)', p.rm); ln('× '+cfMo(m), p.rm*m); kln(); ln(p.rmEnd+'년까지', null); ref(['rm']); break;
+        case 'hi':   ln('월 건강보험 (지역가입)', p.hi); ln('× '+cfMo(m), p.hi*m); kln(); ln('퇴직 후부터', null); break;
         case 'np':   ln('월 납부액', p.np); ln('× '+cfMo(m), v); ln('퇴직 후 '+p.npAge+'세까지 · 물가 반영 없음', null); break;
       }
       return L;
@@ -1587,7 +1596,7 @@
       function row(o,k){
         var on=cfWhyOn[k], L=on?cfWhy(k,r):[];
         return '<div class="cf-kv cf-it'+(on?' on':'')+'" onclick="cfWhyTog(event,\''+k+'\')"><span>'+cfEsc(N[k]||k)+'</span><b>'+cfMan(o[k])+'</b></div>'
-          + (L.length?'<div class="cf-why">'+L.map(function(x){ return '<div><span>'+x[0]+'</span><b>'+x[1]+'</b></div>'; }).join('')+'</div>':'');
+          + (L.length?'<div class="cf-why">'+L.map(function(x){ return '<div'+(x[2]?' class="'+x[2]+'"':'')+'><span>'+x[0]+'</span><b>'+x[1]+'</b></div>'; }).join('')+'</div>':'');
       }
       function col(o,t,s){ return '<div>'+Object.keys(o).filter(function(k){return o[k]>0.5;}).map(function(k){ return row(o,k); }).join('')
         + '<div class="cf-kv s"><span>'+t+'</span><b>'+cfMan(s)+'</b></div></div>'; }
