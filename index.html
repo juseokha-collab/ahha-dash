@@ -749,6 +749,7 @@
     .cf-tb th{font-size:11px; color:var(--muted); font-weight:600; text-align:right; padding:6px 4px; border-bottom:1px solid var(--line);}
     .cf-tb td{text-align:right; padding:8px 4px; border-bottom:1px solid var(--line); white-space:nowrap;}
     .cf-tb th:first-child, .cf-tb td:first-child{text-align:left;} .cf-tb td small{color:var(--muted); font-size:10.5px;}
+    .cf-neg{color:var(--up);} .cf-pos{color:var(--down);}   /* Cash 탭: 마이너스 = 빨강, 플러스 = 파랑 */
     .cf-tb tr.act td{color:#c5ccda; background:rgba(197,204,218,.05);}   /* 지난해 실적 줄(그래프의 회색 막대와 같은 톤) */
     .cf-tb tr.r{cursor:pointer;} .cf-tb tr.r:hover td{background:rgba(255,255,255,.03);}
     .cf-tb tr.d td{white-space:normal; background:var(--card2); padding:8px 12px;}
@@ -1550,7 +1551,7 @@
     function cfWhy(key, r){
       var p=cfP, N=cfD.names, a=cfD.act, L=[], m=12*(r.f||1), v=(r.inc[key]!=null?r.inc[key]:r.exp[key]);
       var kTxt=r.k&&Math.abs(r.k-1)>1e-9 ? '물가 ×'+r.k.toFixed(3)+' ('+p.baseY+'년 대비 '+(r.y-p.baseY)+'년 · 연 '+p.cpi+'%)' : '물가 반영 없음 ('+p.baseY+'년 금액 기준)';
-      function fm(n){ var x=Math.abs(n); return (n<0?'−':'')+(x<10&&Math.round(x)!==x?x.toFixed(1)+'만':cfMan(x)); }
+      function fm(n){ var x=Math.abs(n), s=(x<10&&Math.round(x)!==x?x.toFixed(1)+'만':cfMan(x)); return n<0?'<span class="cf-neg">−'+s+'</span>':s; }
       function ln(t,n,c){ L.push([t, n==null?'':fm(n), c||'']); }
       function kln(){ if(r.k&&Math.abs(r.k-1)>1e-9) ln('× '+kTxt, v); else ln(kTxt, null); }
       function sub(q, c){   // 통장 탭 세부: 항목별 월평균, 또는 달별 금액(합계 ÷ 개월 수)
@@ -1603,7 +1604,7 @@
         + '<div class="cf-kv s"><span>'+t+'</span><b>'+cfMan(s)+'</b></div></div>'; }
       return '<div class="cf-two">'+col(r.inc,'수입',r.I)+col(r.exp,'지출',r.E)+'</div>';
     }
-    function cfNetTxt(n){ return '<span class="'+(n<0?'down':'up')+'">'+(n<0?'−':'+')+won(Math.abs(n))+'</span>'; }
+    function cfNetTxt(n){ return '<span class="'+(n<0?'cf-neg':'cf-pos')+'">'+(n<0?'−':'+')+won(Math.abs(n))+'</span>'; }
     function drawCash(){
       if(!cfD || !document.getElementById('cfCards')) return;
       var p=cfP, R=cfRes=cfSim(p, cfStart()), rows=R.rows, base=cfSim(cfSaved, cfStart()), dirty=cfDirty();
@@ -1616,7 +1617,7 @@
       function tot(y){ var r=at(y); return (r&&!r.dep)?cfEok(r.F+r.G):(R.dep&&y>=R.dep?'고갈 후':'-'); }
       document.getElementById('cfCards').innerHTML =
         '<div class="sumcard"><div class="l">금융자산 고갈 시점</div><div class="v">'+depT(R.dep)+'</div><div class="subv">'+(R.dep?last.age+'세'+(last.G>1?' · 연금 '+cfEok(last.G)+' 남음':''):last.age+'세 · 총 '+cfEok(last.F+last.G))+cmp+'</div></div>'
-        + '<div class="sumcard"><div class="l">퇴직 첫 해 순현금흐름</div><div class="v">'+s1+'</div><div class="subv">'+s2+'</div></div>'
+        + '<div class="sumcard"><div class="l">퇴직 첫 해 순현금흐름</div><div class="v">'+(fy?'<span class="'+(fy.net<0?'cf-neg':'cf-pos')+'">'+s1+'</span>':s1)+'</div><div class="subv">'+s2+'</div></div>'
         + '<div class="sumcard"><div class="l">총자산 2035년 말</div><div class="v">'+tot(2035)+'</div><div class="subv">2045년 말 '+tot(2045)+'</div></div>';
       document.getElementById('cfLive').innerHTML='고갈 '+depT(R.dep)+'<small style="display:block;">퇴직 첫 해 '+s1+cmp+'</small>';
       document.getElementById('cfF0').textContent=cfMan(R.F0); document.getElementById('cfG0').textContent=cfMan(R.G0); document.getElementById('cfT0').textContent='총 '+cfMan(R.F0+R.G0);
@@ -1661,7 +1662,7 @@
       var ev=[{y:p.ret,t:N.evRet},{y:p.rmEnd,t:N.evRm},{y:p.aiaY,t:N.evAia},{y:p.npsY,t:N.evNps}].filter(function(e){ return !R.dep||e.y<=R.dep; });
       if(R.dep) ev.push({y:R.dep,t:'고갈',c:'#ff8f8f'});
       ev.sort(function(a,b){return a.y-b.y;});
-      var barCol=function(c){ var v=na[c.dataIndex], y=NL[c.dataIndex], on=y===cfSel; if(act&&y===act.y) return on?'#c5ccda':'rgba(197,204,218,.5)'; return v<0?(on?'#4d94ff':'rgba(77,148,255,.5)'):(on?'#ff5b5b':'rgba(255,91,91,.5)'); };
+      var barCol=function(c){ var v=na[c.dataIndex], y=NL[c.dataIndex], on=y===cfSel; if(act&&y===act.y) return on?'#c5ccda':'rgba(197,204,218,.5)'; return v<0?(on?'#ff5b5b':'rgba(255,91,91,.5)'):(on?'#4d94ff':'rgba(77,148,255,.5)'); };   // 마이너스 = 빨강
       var tick={ color:'#8a94a8', font:{size:10} }, grid={ color:'rgba(255,255,255,.06)' };
       var c1=document.getElementById('cfAsset'), c2=document.getElementById('cfNet');
       if(cfC1 && cfC1.canvas===c1){
