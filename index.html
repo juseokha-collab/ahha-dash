@@ -4699,7 +4699,22 @@
       });
     }
 
-    // 자동 새로고침 제거 — 갱신은 '처음 로드' + '새로고침 버튼'일 때만 (탭 복귀·주기 자동갱신 없음)
+    // 무조작 자동 갱신: 화면을 연 채 5분 동안 터치·클릭·키 입력이 없으면 지금 탭을 새로고침(새로고침 버튼과 같음)
+    //  - 화면이 보일 때만(앱이 백그라운드면 멈춤). 앱으로 돌아왔을 때 마지막 갱신이 5분 넘었으면 바로 갱신
+    //  - 입력칸에 커서가 있으면(값 입력 중) 건너뜀. 갱신 후 스크롤 위치는 그대로 복원
+    (function(){
+      var IDLE=5*60*1000, lastAct=Date.now(), lastRef=Date.now();
+      ['pointerdown','touchstart','keydown','wheel'].forEach(function(ev){ window.addEventListener(ev, function(){ lastAct=Date.now(); }, {passive:true, capture:true}); });
+      var _rv=refreshView; refreshView=function(){ lastRef=Date.now(); return _rv.apply(this, arguments); };   // 버튼으로 새로고침해도 시계 다시 시작
+      function auto(){
+        if(!AUTH || document.hidden) return;
+        var a=document.activeElement; if(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+        var y=Math.round(window.scrollY), m={}; try{ m=JSON.parse(localStorage.getItem('viewScroll')||'{}'); m[currentView]=y; localStorage.setItem('viewScroll', JSON.stringify(m)); }catch(e){}
+        refreshView(); restoreScroll(currentView);
+      }
+      setInterval(function(){ var n=Date.now(); if(n-lastAct>=IDLE && n-lastRef>=IDLE) auto(); }, 20000);
+      document.addEventListener('visibilitychange', function(){ if(!document.hidden && Date.now()-lastRef>=IDLE){ lastAct=Date.now()-IDLE; auto(); } });
+    })();
     // 종목 선택 패널: 바깥 클릭 시 닫기
     document.addEventListener('click', function(){ var p=document.getElementById('stPickPanel'); if(p) p.classList.remove('open'); });
 
