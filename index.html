@@ -4699,11 +4699,11 @@
       });
     }
 
-    // 무조작 자동 갱신: 화면을 연 채 5분 동안 터치·클릭·키 입력이 없으면 지금 탭을 새로고침(새로고침 버튼과 같음)
-    //  - 화면이 보일 때만(앱이 백그라운드면 멈춤). 앱으로 돌아왔을 때 마지막 갱신이 5분 넘었으면 바로 갱신
+    // 무조작 자동 갱신: 화면을 연 채 10분 동안 터치·클릭·키 입력이 없으면 지금 탭을 새로고침(새로고침 버튼과 같음)
+    //  - 화면이 보일 때만(앱이 백그라운드면 멈춤). 앱으로 돌아왔을 때 마지막 갱신이 10분 넘었으면 바로 갱신
     //  - 입력칸에 커서가 있으면(값 입력 중) 건너뜀. 갱신 후 스크롤 위치는 그대로 복원
     (function(){
-      var IDLE=5*60*1000, lastAct=Date.now(), lastRef=Date.now();
+      var IDLE=10*60*1000, lastAct=Date.now(), lastRef=Date.now();
       ['pointerdown','touchstart','keydown','wheel'].forEach(function(ev){ window.addEventListener(ev, function(){ lastAct=Date.now(); }, {passive:true, capture:true}); });
       var _rv=refreshView; refreshView=function(){ lastRef=Date.now(); return _rv.apply(this, arguments); };   // 버튼으로 새로고침해도 시계 다시 시작
       function auto(){
