@@ -284,16 +284,23 @@
     .gi .gvc{width:auto; margin-left:14px;}   /* 평단 금액 ↔ 현재 사이는 넓게 */
     .gi .gvp{display:inline-flex; justify-content:flex-end; align-items:baseline; width:96px;}
     .gi .gch{display:inline-block; width:80px; text-align:right; font-size:10.5px;}
-    /* PC: 펼침 행을 고정 그리드로 — 칸 위치가 내용·폰트와 무관하게 모든 종목에서 동일 */
+    /* PC: 펼침 행을 고정 그리드로 — 칸 위치가 내용·폰트와 무관하게 모든 종목에서 동일
+       위 자산군 줄과 세로선 맞춤(펼침은 왼쪽 14px 들여씀): 주식수 오른쪽 끝 = 자산군 등락률(+1.12%) 오른쪽 끝,
+       비중·금액·증감액 = 자산군 줄의 같은 칸(44·58·64px, 간격 10px) */
     @media(min-width:561px){
-      .gd.gdi{display:grid; grid-template-columns:140px 52px 50px minmax(6px,1fr) 84px 108px 80px 60px 58px 64px; column-gap:4px; align-items:baseline;}
+      .gd.gdi{display:grid; grid-template-columns:74px 52px 48px minmax(0,1fr) 80px 84px 56px 44px 58px 64px;
+        grid-template-areas:"n q r . a c h p v d"; column-gap:10px; align-items:baseline;}
       .gd.gdi .gi, .gd.gdi .gi .gvc{display:contents;}
-      .gd.gdi .gdn{grid-column:1; min-width:0;}
-      .gd.gdi .gq{grid-column:2; width:auto;} .gd.gdi .gr2{grid-column:3; width:auto;}
-      .gd.gdi .gva{grid-column:5; width:auto; margin:0; padding:0; justify-content:space-between;}   /* 라벨 왼쪽 고정 · 금액 우측정렬(폭=가장 긴 금액) */
-      .gd.gdi .gvp{grid-column:6; width:84px; justify-self:end; justify-content:space-between;}
-      .gd.gdi .gch{grid-column:7; width:auto;}
-      .gd.gdi .gp{grid-column:8; width:auto;} .gd.gdi .ga{grid-column:9; width:auto;} .gd.gdi .gdd{grid-column:10;}
+      .gd.gdi .gdn{grid-area:n; min-width:0;}
+      .gd.gdi .gq{grid-area:q; width:auto;} .gd.gdi .gr2{grid-area:r; width:auto;}
+      .gd.gdi .gva{grid-area:a; width:auto; margin:0; padding:0; justify-content:space-between;}   /* 라벨 왼쪽 고정 · 금액 우측정렬 */
+      .gd.gdi .gvp{grid-area:c; width:auto; justify-content:space-between;}
+      .gd.gdi .gch{grid-area:h; width:auto;}
+      .gd.gdi .gp{grid-area:p; width:auto;} .gd.gdi .ga{grid-area:v; width:auto;} .gd.gdi .gdd{grid-area:d;}
+    }
+    @media(min-width:561px) and (max-width:739px){   /* 좁은 창: 평단·현재가 증감 칸 숨겨 박스 안에 맞춤 */
+      .gd.gdi{grid-template-columns:74px 52px 48px minmax(0,1fr) 84px 44px 58px 64px; grid-template-areas:"n q r . c p v d";}
+      .gd.gdi .gva, .gd.gdi .gch{display:none;}
     }
     @media(max-width:560px){ .gd.gdi .gi{display:none;} .gd.gdi .gdn{flex:1 1 auto;} }   /* 폰: 기존대로(정보 칸 없음) */
     body.privacy .gi .gq{filter:blur(6px); -webkit-filter:blur(6px);}
