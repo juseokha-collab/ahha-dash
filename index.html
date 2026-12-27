@@ -796,7 +796,7 @@
     <div class="gatebox">
       <div class="gtitle">🔒 계좌 대시보드</div>
       <div class="gsub">비밀번호를 입력하세요</div>
-      <input id="gcode" type="password" placeholder="비밀번호" autocomplete="off"
+      <input id="gcode" type="password" placeholder="비밀번호" autocomplete="new-password" name="gcode-x" data-lpignore="true"
              onkeydown="if(event.key==='Enter')submitCode()">
       <button onclick="submitCode()">확인</button>
       <div id="gerr" class="gerr"></div>
@@ -912,6 +912,7 @@
           if(ok){
             try{ localStorage.setItem('authCode', code); }catch(e){}
             AUTH = code;
+            document.getElementById('gcode').value = '';   // 입력한 비밀번호는 칸에 남기지 않음(잠금 화면에 다시 보이지 않게)
             document.getElementById('gerr').textContent = '';
             document.getElementById('gate').style.display='none';
             load();
@@ -926,6 +927,8 @@
       try{ localStorage.removeItem('authCode'); }catch(e){}
       AUTH=''; stockLoaded=false; coinLoaded=false;
       cashLoaded=false; cfD=null; cfP=null; document.getElementById('cashApp').innerHTML='';   // 잠그면 현금흐름 내용 제거
+      var g=document.getElementById('gcode'); if(g) g.value='';   // 잠금 화면은 항상 빈 칸으로
+      document.getElementById('gerr').textContent='';
       document.getElementById('gate').style.display='flex';
     }
     function isAuthErr(err){ return err && (''+(err.message||err)).indexOf('UNAUTHORIZED')!==-1; }
