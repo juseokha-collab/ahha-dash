@@ -763,13 +763,16 @@
     .cf-tb tr.act td{color:#c5ccda; background:rgba(197,204,218,.05);}   /* 지난해 실적 줄(그래프의 회색 막대와 같은 톤) */
     .cf-tb tr.r{cursor:pointer;} .cf-tb tr.r:hover td{background:rgba(255,255,255,.03);}
     .cf-tb tr.d td{white-space:normal; background:var(--card2); padding:8px 12px;}
-    .cf-cards{grid-template-columns:repeat(3,minmax(0,1fr));} .cf-cards .sumcard .v{font-size:19px; margin-top:4px;}
+    .cf-cards{grid-template-columns:repeat(4,minmax(0,1fr));} .cf-cards .sumcard .v{font-size:19px; margin-top:4px;}
+    .cf-age{display:flex; justify-content:space-between; align-items:baseline; gap:6px; margin-top:4px; white-space:nowrap;}   /* 만 나이 카드: 다른 카드와 같은 글꼴(숫자 19px·보조 11px) */
+    .cf-age span{font-size:11px; font-weight:600; color:var(--muted);} .cf-age b{font-size:19px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.25;}
+    .cf-age small{font-size:11px; font-weight:600; color:var(--muted); margin-left:3px;}
     .cf-open, .cf-close{display:none;}
     body.privacy .cf-tb td:not(:first-child), body.privacy .cf-kv b, body.privacy .cf-why b,body.privacy #cfDet b, body.privacy .cf-tot, body.privacy .cf-f input[type=number]{filter:blur(7px);}
     @media(max-width:560px){
       .tabs{gap:5px;} .tab{padding:9px 0; flex:1 1 auto; font-size:13px; text-align:center;}
       .cf-grid{display:block;}
-      .cf-cards{grid-template-columns:1fr 1fr;} .cf-cards .sumcard:first-child{grid-column:1 / -1;} .cf-cards .sumcard:first-child .v{font-size:26px;} .cf-cards .sumcard .v{font-size:17px;}
+      .cf-cards{grid-template-columns:1fr 1fr;} .cf-cards .sumcard .v, .cf-age b{font-size:17px;}
       .cf-open{display:block; position:fixed; right:16px; bottom:calc(18px + env(safe-area-inset-bottom)); z-index:70; background:var(--accent); color:#1a1f2b;
         border:none; border-radius:24px; padding:13px 20px; font-size:14px; font-weight:800; box-shadow:0 6px 18px rgba(0,0,0,.5); cursor:pointer;}
       .cf-in{display:none; position:fixed; top:auto; left:0; right:0; bottom:0; z-index:80; margin:0; border-radius:18px 18px 0 0; max-height:68vh; overflow-y:auto;
@@ -1614,6 +1617,18 @@
         + '<div class="cf-kv s"><span>'+t+'</span><b>'+cfMan(s)+'</b></div></div>'; }
       return '<div class="cf-two">'+col(r.inc,'수입',r.I)+col(r.exp,'지출',r.E)+'</div>';
     }
+    // 만 나이 도달까지 남은 날 — 생일은 서버 고정값(p.bmd = 월*100+일, p.birth = 출생연도)
+    function cfAgeCard(){
+      var p=cfP, mo=Math.floor((p.bmd||0)/100), da=(p.bmd||0)%100;
+      var k=new Date(Date.now()+9*3600e3), today=Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate());   // 한국 날짜 기준
+      var rows=[60,63,65].map(function(a){
+        var t=(mo&&da)?Date.UTC(p.birth+a, mo-1, da):NaN, d=Math.round((t-today)/864e5), txt;
+        if(!isFinite(d)) txt='-';
+        else if(d<=0) txt='도달';
+        else txt=won(d)+'일<small>('+(d/30.4375).toFixed(1)+'개월)</small>';
+        return '<div class="cf-age"><span>만 '+a+'세</span><b>'+txt+'</b></div>'; }).join('');
+      return '<div class="sumcard"><div class="l">만 나이 도달까지</div>'+rows+'</div>';
+    }
     function cfNetTxt(n){ return '<span class="'+(n<0?'cf-neg':'cf-pos')+'">'+(n<0?'▲':'+')+won(Math.abs(n))+'</span>'; }   // 마이너스 = 빨간 ▲
     function drawCash(){
       if(!cfD || !document.getElementById('cfCards')) return;
@@ -1625,8 +1640,8 @@
       var last=rows[rows.length-1], fy=at(p.ret), s1, s2;
       if(fy){ s1=(fy.net<0?'월 ▲':'월 +')+cfMan(Math.abs(fy.net)/12/fy.f); s2=p.ret+'년 · 연 '+(fy.net<0?'<span class="cf-neg">▲'+cfMan(Math.abs(fy.net))+'</span>':'+'+cfMan(fy.net)); } else { s1='-'; s2=p.ret+'년은 계산 범위 밖'; }
       function tot(y){ var r=at(y); return (r&&!r.dep)?cfEok(r.F+r.G):(R.dep&&y>=R.dep?'고갈 후':'-'); }
-      document.getElementById('cfCards').innerHTML =
-        '<div class="sumcard"><div class="l">금융자산 고갈 시점</div><div class="v">'+depT(R.dep)+'</div><div class="subv">'+(R.dep?last.age+'세'+(last.G>1?' · 연금 '+cfEok(last.G)+' 남음':''):last.age+'세 · 총 '+cfEok(last.F+last.G))+cmp+'</div></div>'
+      document.getElementById('cfCards').innerHTML = cfAgeCard()
+        + '<div class="sumcard"><div class="l">금융자산 고갈 시점</div><div class="v">'+depT(R.dep)+'</div><div class="subv">'+(R.dep?last.age+'세'+(last.G>1?' · 연금 '+cfEok(last.G)+' 남음':''):last.age+'세 · 총 '+cfEok(last.F+last.G))+cmp+'</div></div>'
         + '<div class="sumcard"><div class="l">퇴직 첫 해 순현금흐름</div><div class="v">'+(fy?'<span class="'+(fy.net<0?'cf-neg':'cf-pos')+'">'+s1+'</span>':s1)+'</div><div class="subv">'+s2+'</div></div>'
         + '<div class="sumcard"><div class="l">총자산 2035년 말</div><div class="v">'+tot(2035)+'</div><div class="subv">2045년 말 '+tot(2045)+'</div></div>';
       document.getElementById('cfLive').innerHTML='고갈 '+depT(R.dep)+'<small style="display:block;">퇴직 첫 해 '+(fy&&fy.net<0?'<span class="cf-neg">'+s1+'</span>':s1)+cmp+'</small>';
