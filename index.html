@@ -766,7 +766,7 @@
     .cf-cards{grid-template-columns:repeat(4,minmax(0,1fr));} .cf-cards .sumcard .v{font-size:19px; margin-top:4px;}
     /* 만 나이 카드(60·63·65세까지 남은 날): 60·65 줄 = 카드 제목(.l)과 같은 글꼴, 63 줄 = 큰 숫자(.v) */
     .cf-age{display:flex; align-items:baseline; gap:8px; white-space:nowrap; font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums;}
-    .cf-age b{font-weight:inherit;} .cf-age small{margin-left:2px;}
+    .cf-age b{font-weight:inherit;} .cf-age small{margin-left:auto; font-size:inherit;}   /* 月 = 오른쪽 정렬 */
     .cf-age.main{margin:4px 0 2px; color:var(--txt);} .cf-age.main span{font-size:11px; font-weight:600; color:var(--muted);}
     .cf-age.main b{font-size:19px; font-weight:800; line-height:1.4;} .cf-age.main small{font-size:11px; font-weight:600; color:var(--muted);}
     .cf-open, .cf-close{display:none;}
@@ -1624,11 +1624,11 @@
       var p=cfP, mo=Math.floor((p.bmd||0)/100), da=(p.bmd||0)%100;
       var k=new Date(Date.now()+9*3600e3), today=Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate());   // 한국 날짜 기준
       var rows=[60,63,65].map(function(a){
-        var t=(mo&&da)?Date.UTC(p.birth+a, mo-1, da):NaN, d=Math.round((t-today)/864e5), txt;
+        var t=(mo&&da)?Date.UTC(p.birth+a, mo-1, da):NaN, d=Math.round((t-today)/864e5), txt, m='';
         if(!isFinite(d)) txt='-';
         else if(d<=0) txt='도달';
-        else txt=won(d)+'일<small>('+(d/30.4375).toFixed(1)+'月)</small>';
-        return '<div class="cf-age'+(a===63?' main':'')+'"><span>'+a+'</span><b>'+txt+'</b></div>'; }).join('');
+        else { txt=won(d)+'일'; m='<small>('+Math.round(d/30.4375)+'月)</small>'; }   // 개월 = 일수 ÷ 평균 한 달, 반올림
+        return '<div class="cf-age'+(a===63?' main':'')+'"><span>'+a+'</span><b>'+txt+'</b>'+m+'</div>'; }).join('');
       return '<div class="sumcard cf-agec">'+rows+'</div>';
     }
     function cfNetTxt(n){ return '<span class="'+(n<0?'cf-neg':'cf-pos')+'">'+(n<0?'▲':'+')+won(Math.abs(n))+'</span>'; }   // 마이너스 = 빨간 ▲
