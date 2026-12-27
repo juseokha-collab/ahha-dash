@@ -1627,7 +1627,7 @@
         var t=(mo&&da)?Date.UTC(p.birth+a, mo-1, da):NaN, d=Math.round((t-today)/864e5), txt;
         if(!isFinite(d)) txt='-';
         else if(d<=0) txt='도달';
-        else txt=won(d)+'일<small>('+(d/30.4375).toFixed(1)+'개월)</small>';
+        else txt=won(d)+'일<small>('+(d/30.4375).toFixed(1)+'月)</small>';
         return '<div class="cf-age'+(a===63?' main':'')+'"><span>'+a+'</span><b>'+txt+'</b></div>'; }).join('');
       return '<div class="sumcard cf-agec">'+rows+'</div>';
     }
