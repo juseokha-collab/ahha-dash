@@ -551,6 +551,12 @@
     .stbl td:first-child{text-align:left; font-weight:700;}
     .stbl tr.hasrow{cursor:pointer;}
     .stbl .holdrow td{background:var(--card2); text-align:left; font-size:11px; color:var(--muted);}
+    .hbar{display:flex; gap:2px; height:18px; border-radius:5px; overflow:hidden; margin:2px 0 6px;}
+    .hbar span{min-width:0; color:#10141f; font-size:10.5px; font-weight:700; line-height:18px; text-align:center; white-space:nowrap; overflow:hidden;}
+    .hleg{display:flex; flex-wrap:wrap; gap:4px 14px; font-variant-numeric:tabular-nums;}
+    .hleg .hl{white-space:nowrap;} .hleg i{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:5px;}
+    .hleg b{color:var(--txt); font-weight:600;} .hleg em{font-style:normal; opacity:.8;}
+    body.privacy .hleg b, body.privacy .hleg em{filter:blur(6px);}
 
     .hmwrap{overflow-x:auto; -webkit-overflow-scrolling:touch;}
     .divstk td:not(:first-child):not(.dmon){font-size:11.5px;}   /* Div 종목별: 숫자칸(이번달·연배당·시가/원금배당·성장율) 한 단계 작게, 종목명은 유지 */
@@ -3312,8 +3318,15 @@
     function sumCard(l,v){ return '<div class="sumcard"><div class="l">'+l+'</div><div class="v">'+v+'</div></div>'; }
 
     function holdsByQty(s){ return (s.holdings||[]).slice().sort(function(a,b){ return b.qty-a.qty; }); }  // 주식 많은 계좌 먼저
+    // 표에서 종목을 누르면: 계좌별 보유를 100% 막대 1줄 + 아래 범례(계좌 · 주식수 · 비율 · 평가액)
+    var HOLD_COLS=['#c8a96b','#93ad94','#7fa6e0','#c58fb4','#e0a36b','#8fc3c0','#a9a9c9','#d4c27a'];
     function holdStr(s){
-      return holdsByQty(s).map(function(h){ return '<span class="badge">'+h.account+' '+h.qty.toLocaleString('ko-KR')+'</span>'; }).join('');
+      var hs=holdsByQty(s), tq=hs.reduce(function(a,x){ return a+(x.qty||0); },0); if(!(tq>0)) return '';
+      var seg=hs.map(function(x,i){ var p=x.qty/tq*100, c=HOLD_COLS[i%HOLD_COLS.length];
+        return '<span style="flex:'+p.toFixed(3)+' 1 0;background:'+c+'" title="'+x.account+' '+x.qty.toLocaleString('ko-KR')+'주 · '+p.toFixed(1)+'%">'+(p>=14?Math.round(p)+'%':'')+'</span>'; }).join('');
+      var leg=hs.map(function(x,i){ var p=x.qty/tq*100;
+        return '<span class="hl"><i style="background:'+HOLD_COLS[i%HOLD_COLS.length]+'"></i>'+x.account+' <b>'+x.qty.toLocaleString('ko-KR')+'주</b> '+p.toFixed(1)+'%'+(x.value>0?' <em>'+eokMan(x.value)+'</em>':'')+'</span>'; }).join('');
+      return '<div class="hbar">'+seg+'</div><div class="hleg">'+leg+'</div>';
     }
     function holdInline(s){
       return holdsByQty(s).map(function(h){ return h.account+' '+h.qty.toLocaleString('ko-KR'); }).join(' · ');
