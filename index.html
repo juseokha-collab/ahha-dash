@@ -896,11 +896,14 @@
     }
 
 
-    // 비밀번호 잠금
+    // 비밀번호 잠금 — 폰(앱)은 기억(localStorage), PC는 창/탭을 새로 열 때마다 입력(sessionStorage: 새로고침은 유지, 닫으면 지워짐)
+    var IS_PC = (function(){ try{ return !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !(navigator.maxTouchPoints>1 && /Macintosh/.test(navigator.userAgent)) && matchMedia('(pointer:fine)').matches; }catch(e){ return false; } })();
+    function authStore(){ try{ return IS_PC ? sessionStorage : localStorage; }catch(e){ return null; } }
     function boot(){
-      try{ AUTH = localStorage.getItem('authCode') || ''; }catch(e){ AUTH = ''; }
+      if(IS_PC){ try{ localStorage.removeItem('authCode'); }catch(e){} }   // 예전에 PC에 기억해 둔 비밀번호 제거
+      try{ AUTH = authStore().getItem('authCode') || ''; }catch(e){ AUTH = ''; }
       restorePrivacy();
-      if(AUTH){ document.getElementById('gate').style.display='none'; load(); restoreViewState(); }
+      if(AUTH){ document.getElementById('view-dashboard').dataset.booted='1'; document.getElementById('gate').style.display='none'; load(); restoreViewState(); }
       else { document.getElementById('gate').style.display='flex'; }
     }
     function submitCode(){
@@ -910,12 +913,14 @@
       google.script.run
         .withSuccessHandler(function(ok){
           if(ok){
-            try{ localStorage.setItem('authCode', code); }catch(e){}
+            try{ authStore().setItem('authCode', code); }catch(e){}
+            var first = !AUTH && !document.getElementById('view-dashboard').dataset.booted;
             AUTH = code;
             document.getElementById('gcode').value = '';   // 입력한 비밀번호는 칸에 남기지 않음(잠금 화면에 다시 보이지 않게)
             document.getElementById('gerr').textContent = '';
             document.getElementById('gate').style.display='none';
             load();
+            if(first){ document.getElementById('view-dashboard').dataset.booted='1'; restoreViewState(); }   // PC에서 처음 들어올 때도 마지막 화면으로
           } else {
             document.getElementById('gerr').textContent = '비밀번호가 올바르지 않습니다.';
           }
@@ -924,7 +929,7 @@
         .checkCode(code);
     }
     function lock(){
-      try{ localStorage.removeItem('authCode'); }catch(e){}
+      try{ localStorage.removeItem('authCode'); sessionStorage.removeItem('authCode'); }catch(e){}
       AUTH=''; stockLoaded=false; coinLoaded=false;
       cashLoaded=false; cfD=null; cfP=null; document.getElementById('cashApp').innerHTML='';   // 잠그면 현금흐름 내용 제거
       var g=document.getElementById('gcode'); if(g) g.value='';   // 잠금 화면은 항상 빈 칸으로
