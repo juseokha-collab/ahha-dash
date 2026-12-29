@@ -242,6 +242,11 @@
     .gr .gdc{flex:0 0 52px; text-align:right; font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap;}   /* 자산군 전일比 % */
     .gr .gdc.up{color:var(--up-soft);} .gr .gdc.down{color:var(--down-soft);}
     .gdd{flex:0 0 64px; text-align:right; white-space:nowrap; font-size:11px; font-variant-numeric:tabular-nums;}   /* 평가액 뒤 (오늘 증감액) */
+    .gr[data-g]{user-select:none; -webkit-user-select:none;}
+    .g8{padding:4px 8px 2px 0;} .g8h{display:flex; justify-content:space-between; gap:8px; font-size:11.5px; color:var(--muted); margin-bottom:4px;}
+    .g8s{font-weight:700; font-variant-numeric:tabular-nums;} .g8s.up{color:var(--up-soft);} .g8s.down{color:var(--down-soft);}
+    .g8n{font-size:10.5px; color:var(--muted); margin-top:4px; text-align:right;}
+    body.privacy .g8s{filter:blur(7px);}
     .gdd.up{color:var(--up-soft);} .gdd.down{color:var(--down-soft);} .gdd.flat{color:var(--muted);}
     .gtr-head{display:flex; align-items:center; justify-content:space-between; gap:8px;}
     .gtr-btn{flex:0 0 auto; font-size:11px; font-weight:600; padding:3px 10px; border-radius:14px; cursor:pointer;
@@ -3569,6 +3574,50 @@
                 grid:{ color:function(c){ return c.tick && c.tick.value===0 ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.05)'; } } } } } });
     }
     // 표: 자산군별 비중(큰 순) — 막대 전체 길이 = 100%
+    // ── 자산군 최근 8시간 추이: 더블클릭하면 종목 목록 대신 그래프(다시 더블클릭하면 목록)
+    //  자산군 가치(t) = Σ 보유수량 × 그 시각 가격(네이버 분봉). 장이 닫혀 있으면 마지막 데이터에서 거꾸로 8시간
+    var _grpItems={}, _g8Charts={}, _g8Cache={};
+    function grpDbl(row){
+      var d=row.nextElementSibling, k=row.getAttribute('data-g'), G=_grpItems[k]; if(!d||!G) return;
+      try{ var sel=window.getSelection&&window.getSelection(); if(sel) sel.removeAllRanges(); }catch(e){}   // 더블클릭 글자 선택 해제
+      d.style.display=''; row.setAttribute('aria-expanded', true);
+      if(_g8Charts[k]){ _g8Charts[k].destroy(); delete _g8Charts[k]; }
+      if(d.getAttribute('data-mode')==='g8'){ d.innerHTML=d._list||''; d.removeAttribute('data-mode'); return; }
+      d._list=d.innerHTML; d.setAttribute('data-mode','g8');
+      d.innerHTML='<div class="g8"><div class="g8h"><span>최근 8시간 · '+G.n+'</span><span id="g8s_'+k+'" class="g8s">불러오는 중…</span></div>'
+        + '<div class="chart-wrap" style="height:150px;"><canvas id="g8c_'+k+'"></canvas></div><div class="g8n">두 번 누르면 종목 목록으로</div></div>';
+      var its=G.items.filter(function(s){ return s.code && s.qty>0; }), pend=its.length, series=[];
+      if(!pend){ g8Draw(k, G, []); return; }
+      its.forEach(function(s){
+        var done=function(pts){ if(pts&&pts.length) series.push({ q:s.qty, pts:pts }); if(--pend===0) g8Draw(k, G, series); };
+        var c=_g8Cache[s.code]; if(c && Date.now()-c.at<60000){ done(c.pts); return; }
+        google.script.run.withSuccessHandler(function(pts){ _g8Cache[s.code]={ at:Date.now(), pts:pts||[] }; done(pts); })
+          .withFailureHandler(function(){ done(null); }).getStockMinute(AUTH, s.code);
+      });
+    }
+    function g8Draw(k, G, series){
+      var sEl=document.getElementById('g8s_'+k), cv=document.getElementById('g8c_'+k); if(!cv) return;
+      if(!series.length){ if(sEl) sEl.textContent='분봉 데이터가 없습니다'; return; }
+      var end=0; series.forEach(function(s){ end=Math.max(end, s.pts[s.pts.length-1].t); });
+      var from=end-8*3600e3, ts={};
+      series.forEach(function(s){ s.pts.forEach(function(p){ if(p.t>=from) ts[p.t]=1; }); });
+      var T=Object.keys(ts).map(Number).sort(function(a,b){ return a-b; }); if(!T.length){ if(sEl) sEl.textContent='최근 8시간 데이터 없음'; return; }
+      var idx=series.map(function(){ return 0; });
+      var vals=T.map(function(t){ var v=0;   // 각 종목: t 이전 마지막 가격(없으면 첫 가격)
+        series.forEach(function(s,i){ var a=s.pts; while(idx[i]+1<a.length && a[idx[i]+1].t<=t) idx[i]++; v+=s.q*a[idx[i]].p; }); return v; });
+      var b=vals[0], last=vals[vals.length-1], dv=last-b, dp=b?dv/b*100:0;
+      if(sEl){ sEl.className='g8s '+cls(dv); sEl.textContent=(dp>0?'+':(dp<0?'-':''))+Math.abs(dp).toFixed(2)+'% ('+sgnEokMan(dv)+')'; }
+      var col=dv>=0?'#ff5b5b':'#4d94ff';
+      var hm=function(v){ var d=new Date(v); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); };
+      _g8Charts[k]=new Chart(cv.getContext('2d'), { type:'line',
+        data:{ datasets:[{ data:T.map(function(t,i){ return { x:t, y:b?(vals[i]-b)/b*100:0, v:vals[i] }; }), borderColor:col, backgroundColor:col, borderWidth:1.6, pointRadius:0, tension:0.2 }] },
+        options:{ responsive:true, maintainAspectRatio:false, animation:false, interaction:{ mode:'index', intersect:false },
+          scales:{ x:{ type:'linear', min:T[0], max:T[T.length-1], ticks:{ color:'#8a94a8', maxTicksLimit:6, font:{size:10}, callback:function(v){ return hm(v); } }, grid:{ color:'rgba(255,255,255,.05)' } },
+                   y:{ ticks:{ color:'#8a94a8', font:{size:10}, callback:function(v){ return (v>0?'+':'')+v.toFixed(1)+'%'; } }, grid:{ color:'rgba(255,255,255,.05)' } } },
+          plugins:{ legend:{ display:false }, tooltip:{ displayColors:false, callbacks:{ title:function(it){ return it.length?hm(it[0].parsed.x):''; },
+            label:function(c){ var d=c.raw.v-b; return eokMan(c.raw.v)+' · '+(c.parsed.y>0?'+':'')+c.parsed.y.toFixed(2)+'% ('+sgnEokMan(d)+')'; } } } } } });
+      if(series.length<G.items.length){ var n=cv.parentNode.nextElementSibling; if(n) n.textContent='분봉이 없는 종목 '+(G.items.length-series.length)+'개는 제외 · 두 번 누르면 종목 목록으로'; }
+    }
     function renderGroupBars(list){
       var tot=0, by={};
       list.forEach(function(s){ var v=s.value||0, k=stGroupOf(s); tot+=v; (by[k]=by[k]||{v:0,items:[]}).v+=v; by[k].items.push(s); });
@@ -3577,7 +3626,8 @@
       var h = ST_GROUPS.filter(function(g){ return by[g.k]; }).sort(function(a,b){ return by[b.k].v-by[a.k].v; }).map(function(g){
         var o=by[g.k], p=o.v/tot*100;
         o.items.sort(function(a,b){ return b.value-a.value; });
-        return '<div class="gr"'+grpRowAttr()+'><span class="gn">'+g.n+'</span>'
+        _grpItems[g.k]={ n:g.n, c:g.c, items:o.items.slice() };
+        return '<div class="gr" data-g="'+g.k+'"'+grpRowAttr()+' ondblclick="grpDbl(this)" title="누르면 종목 · 두 번 누르면 최근 8시간 추이"><span class="gn">'+g.n+'</span>'
           + (function(){ var dc=o.items.reduce(function(a,s){ return a+(s.dayChange||0); },0), pv=o.v-dc, dp=pv>0?dc/pv*100:0;   // 자산군 전일比 % = Σ전일比 ÷ Σ전일 평가액
               return '<span class="gdc '+cls(dp)+'">'+(dp>0?'+':(dp<0?'-':''))+Math.abs(dp).toFixed(2)+'%</span>'; })()
           + '<span class="gt"><span class="gf" style="width:'+p.toFixed(2)+'%;background-color:'+g.c+'"></span></span>'
