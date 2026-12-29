@@ -1491,6 +1491,11 @@
     function cfDirty(){ return !!(cfP && cfSaved && Object.keys(cfSaved).some(function(k){ return cfP[k]!==cfSaved[k]; })); }
     function cfStart(){ return cfD.fix || cfD.live; }
     // 연도별 계산. 금융자산이 마이너스가 되는 해에서 종료(그 이후는 계산하지 않음)
+    // 국민연금 보험료율(지역가입 = 전액 본인): 2026년 9.5% → 매년 +0.5%p → 2033년부터 13%
+    function cfNpRate(y){ return Math.min(13, Math.max(9.5, 9.5+0.5*(y-2026))); }
+    // 그 해 납부 개월: 만 60세가 되는 달의 전달까지(생일 11월 → 그 해 10월까지). f<1(올해 남은 달)이면 남은 달 안에서만
+    function cfNpMon(p, y, f){ var endY=p.birth+p.npAge, mo=Math.floor((p.bmd||0)/100)||1, m=12*f;
+      if(y<endY) return m; if(y>endY) return 0; return Math.max(0, Math.min(m, (mo-1)-(12-m))); }
     function cfSim(p, st){
       var F=-p.loan, G=0; st.items.forEach(function(x){ if(x.g==='G') G+=x.v; else F+=x.v; });
       var by=+st.date.slice(0,4), bm=+st.date.slice(5,7), y0=bm===12?by+1:by, f0=bm===12?1:(12-bm)/12;   // 12월 기준이면 다음 해부터, 아니면 올해 남은 달만큼
@@ -1500,7 +1505,7 @@
         var w=y>=p.wS?Math.min(p.w*f, gg):0;
         var inc={ pay:ret?0:p.pay*f, one:y===p.ret?p.sev+p.ue:0, rent:p.rent*12*f,
           nps:(y>p.npsY?p.nps*12*f:(y===p.npsY?p.nps*Math.min(p.npsM,12*f):0))*k, aia:y===p.aiaY?p.aia:0, wd:w*(1-p.t/100) };
-        var exp={ live:p.live*12*f*(ret?p.ratio/100:1)*k, rm:y<=p.rmEnd?p.rm*12*f*k:0, hi:ret?p.hi*12*f*k:0, np:(ret&&age<=p.npAge)?p.np*12*f:0 };
+        var exp={ live:p.live*12*f*(ret?p.ratio/100:1)*k, rm:y<=p.rmEnd?p.rm*12*f*k:0, hi:ret?(y<p.ret+3?p.hi1*12*f:p.hi*12*f*k):0, np:ret?p.npInc*cfNpRate(y)/100*cfNpMon(p,y,f):0 };   // 건보: 퇴직 후 3년 임의계속(고정) → 지역가입(물가) / 국민연금: 기준소득 × 그 해 보험료율 × 납부 개월
         var I=0,E=0,q; for(q in inc) I+=inc[q]; for(q in exp) E+=exp[q];
         F=(F>0?F*(1+r*f):F)+I-E; G=gg-w;
         out.rows.push({ y:y, age:age, f:f, k:k, gg:gg, inc:inc, exp:exp, I:I, E:E, net:I-E, F:F, G:G, dep:F<0 });
@@ -1621,8 +1626,12 @@
                      if(r.y>=p.ret && p.ratio!==100) ln('× 퇴직 후 비율 '+p.ratio+'%', p.live*m*p.ratio/100);
                      kln(); ref(['card','etc']); break;
         case 'rm':   ln('월 송금액 (가정)', p.rm); ln('× '+cfMo(m), p.rm*m); kln(); ln(p.rmEnd+'년까지', null); ref(['rm']); break;
-        case 'hi':   ln('월 건강보험 (지역가입)', p.hi); ln('× '+cfMo(m), p.hi*m); kln(); ln('퇴직 후부터', null); break;
-        case 'np':   ln('월 납부액', p.np); ln('× '+cfMo(m), v); ln('퇴직 후 '+p.npAge+'세까지 · 물가 반영 없음', null); break;
+        case 'hi':   if(r.y<p.ret+3){ ln('월 임의계속 보험료', p.hi1); ln('× '+cfMo(m), v); ln('퇴직 후 3년('+p.ret+'~'+(p.ret+2)+'년) · 직장 때 본인부담분 그대로', null); }
+                     else { ln('월 지역가입 보험료', p.hi); ln('× '+cfMo(m), p.hi*m); kln(); ln((p.ret+3)+'년부터 지역가입', null); }
+                     break;
+        case 'np':   var nr=cfNpRate(r.y), nm2=cfNpMon(p, r.y, r.f||1);
+                     ln('기준소득월액', p.npInc); ln('× 보험료율 '+nr+'% ('+r.y+'년)', p.npInc*nr/100); ln('× '+cfMo(nm2)+(nm2<m?' (만 '+p.npAge+'세 전달까지)':''), v);
+                     ln('보험료율 9.5%(2026) → 매년 +0.5%p → 13%(2033)', null); break;
       }
       return L;
     }
